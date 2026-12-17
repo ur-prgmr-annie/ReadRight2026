@@ -1,0 +1,74 @@
+/* ADMIN LAYOUT */
+
+.admin-layout {
+  min-height: 100vh;
+  width: 100%;
+  background: #F5F7FA;
+  display: flex;
+}
+
+/* MAIN CONTENT */
+
+.admin-main {
+  width: calc(100% - 255px);
+  min-height: 100vh;
+  margin-left: 255px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-content {
+  flex: 1;
+  width: 100%;
+  padding: 28px 30px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+/* MOBILE OVERLAY */
+
+.admin-sidebar-overlay {
+  display: none;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+  .admin-main {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .admin-content {
+    padding: 22px 18px;
+  }
+
+  .admin-sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    z-index: 1100;
+  }
+
+  .admin-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .admin-sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(12, 27, 45, 0.45);
+    z-index: 1050;
+  }
+
+  .admin-sidebar-overlay.show {
+    display: block;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-content {
+    padding: 18px 13px;
+  }
+}

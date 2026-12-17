@@ -1,0 +1,468 @@
+
+/* =========================================
+   TEACHER SETTINGS PAGE
+========================================= */
+
+.teacher-settings-page {
+  width: 100%;
+  min-width: 0;
+  color: #243247;
+}
+
+/* PAGE HEADER */
+
+.teacher-settings-header {
+  margin-bottom: 23px;
+}
+
+.teacher-settings-label {
+  display: inline-block;
+  margin-bottom: 7px;
+  color: #d96b27;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.teacher-settings-header h1 {
+  margin: 0 0 7px;
+  color: #17365d;
+  font-size: 27px;
+  font-weight: 750;
+}
+
+.teacher-settings-header p {
+  margin: 0;
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* SUCCESS MESSAGE */
+
+.teacher-settings-success {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border: 1px solid #b9ded2;
+  border-radius: 8px;
+  background: #eaf4f2;
+  color: #28766c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* =========================================
+   SETTINGS LAYOUT
+========================================= */
+
+.teacher-settings-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 19px;
+}
+
+.teacher-settings-card {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid #e7edf3;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(23, 54, 93, 0.04);
+}
+
+/* CARD HEADINGS */
+
+.teacher-settings-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 20px;
+}
+
+.teacher-settings-heading-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 43px;
+  height: 43px;
+  border-radius: 10px;
+  font-size: 19px;
+}
+
+.teacher-settings-heading-icon.blue {
+  background: #eaf1f7;
+}
+
+.teacher-settings-heading-icon.orange {
+  background: #fff0e5;
+}
+
+.teacher-settings-heading-icon.teal {
+  background: #eaf4f2;
+}
+
+.teacher-settings-heading-icon.purple {
+  background: #f0edfa;
+}
+
+.teacher-settings-card-heading h2 {
+  margin: 0 0 5px;
+  color: #17365d;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.teacher-settings-card-heading p {
+  margin: 0;
+  color: #8995a5;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   SETTINGS OPTIONS
+========================================= */
+
+.teacher-settings-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.teacher-setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  min-height: 72px;
+  padding: 13px 0;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.teacher-setting-row:last-child {
+  border-bottom: none;
+}
+
+.teacher-setting-description {
+  flex: 1;
+  min-width: 0;
+}
+
+.teacher-setting-description h3 {
+  margin: 0 0 5px;
+  color: #34445a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.teacher-setting-description p {
+  margin: 0;
+  color: #8995a5;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   TOGGLE SWITCHES
+========================================= */
+
+.teacher-setting-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 43px;
+  height: 24px;
+  padding: 3px;
+  border: none;
+  border-radius: 30px;
+  background: #dce3eb;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.teacher-setting-toggle span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s ease;
+}
+
+.teacher-setting-toggle.enabled {
+  background: #2a817d;
+}
+
+.teacher-setting-toggle.enabled span {
+  transform: translateX(19px);
+}
+
+.teacher-setting-toggle:focus-visible {
+  outline: 3px solid rgba(36, 90, 129, 0.2);
+  outline-offset: 3px;
+}
+
+/* =========================================
+   SELECT INPUTS
+========================================= */
+
+.teacher-settings-select {
+  width: 135px;
+  height: 37px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  border: 1px solid #dce3eb;
+  border-radius: 7px;
+  background: #fff;
+  color: #34445a;
+  font-family: inherit;
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+
+.teacher-settings-select:focus {
+  border-color: #245a81;
+  box-shadow: 0 0 0 3px rgba(36, 90, 129, 0.08);
+}
+
+/* =========================================
+   SECURITY INFORMATION
+========================================= */
+
+.teacher-security-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 0;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.teacher-security-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.teacher-security-info span {
+  color: #8995a5;
+  font-size: 10px;
+}
+
+.teacher-security-info strong {
+  color: #17365d;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.teacher-security-info strong.teacher-security-active {
+  color: #2a817d;
+}
+
+/* PASSWORD SECTION */
+
+.teacher-password-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding-top: 17px;
+}
+
+.teacher-password-section h3 {
+  margin: 0 0 5px;
+  color: #34445a;
+  font-size: 12px;
+}
+
+.teacher-password-section p {
+  max-width: 240px;
+  margin: 0;
+  color: #8995a5;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.teacher-password-btn {
+  flex-shrink: 0;
+  padding: 9px 12px;
+  border: 1px solid #dce3eb;
+  border-radius: 7px;
+  background: #f5f7fa;
+  color: #8995a5;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* =========================================
+   ACCOUNT PREFERENCES
+========================================= */
+
+.teacher-settings-account {
+  grid-column: 1 / -1;
+}
+
+.teacher-account-preference {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 0 0;
+  border-top: 1px solid #edf1f5;
+}
+
+.teacher-account-preference h3 {
+  margin: 0 0 5px;
+  color: #34445a;
+  font-size: 12px;
+}
+
+.teacher-account-preference p {
+  margin: 0;
+  color: #8995a5;
+  font-size: 11px;
+}
+
+.teacher-reset-btn {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  border: 1px solid #e8caca;
+  border-radius: 7px;
+  background: #fff;
+  color: #bd5555;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.teacher-reset-btn:hover {
+  background: #fff0f0;
+  border-color: #d98a8a;
+}
+
+/* =========================================
+   SAVE AND RESET ACTIONS
+========================================= */
+
+.teacher-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 11px;
+  margin-top: 22px;
+  padding-bottom: 10px;
+}
+
+.teacher-settings-reset-all,
+.teacher-settings-save {
+  min-width: 130px;
+  padding: 11px 17px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.teacher-settings-reset-all {
+  border: 1px solid #dce3eb;
+  background: #fff;
+  color: #64748b;
+}
+
+.teacher-settings-reset-all:hover {
+  background: #f5f7fa;
+}
+
+.teacher-settings-save {
+  border: none;
+  background: #17365d;
+  color: #fff;
+}
+
+.teacher-settings-save:hover {
+  background: #245a81;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1050px) {
+  .teacher-settings-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-settings-account {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 650px) {
+  .teacher-settings-header h1 {
+    font-size: 23px;
+  }
+
+  .teacher-settings-card {
+    padding: 17px;
+  }
+
+  .teacher-settings-card-heading {
+    gap: 10px;
+  }
+
+  .teacher-setting-row {
+    gap: 10px;
+  }
+
+  .teacher-settings-select {
+    width: 115px;
+  }
+
+  .teacher-password-section {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .teacher-password-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .teacher-settings-actions {
+    flex-direction: column-reverse;
+  }
+
+  .teacher-settings-reset-all,
+  .teacher-settings-save {
+    width: 100%;
+  }
+
+  .teacher-account-preference {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .teacher-reset-btn {
+    width: 100%;
+  }
+
+  .teacher-settings-select {
+    width: 105px;
+    font-size: 10px;
+  }
+}

@@ -1,0 +1,218 @@
+
+/* =====================================
+   READRIGHT - TEACHER SHARED LAYOUT
+===================================== */
+
+.teacher-layout {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  background: #F5F7FA;
+}
+
+.teacher-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  width: calc(100% - 255px);
+  margin-left: 255px;
+}
+
+.teacher-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  width: 100%;
+  height: 74px;
+  min-height: 74px;
+  padding: 0 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E8EDF3;
+  box-sizing: border-box;
+}
+
+/* SEARCH */
+
+.teacher-topbar-search {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 350px;
+  max-width: 45%;
+  color: #8795A6;
+}
+
+.teacher-topbar-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #243247;
+  font-size: 12px;
+}
+
+.teacher-topbar-search input::placeholder {
+  color: #A0AAB8;
+}
+
+/* ACTIONS */
+
+.teacher-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.teacher-notification-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px;
+  border: none;
+  background: transparent;
+  color: #66758A;
+  cursor: pointer;
+}
+
+.teacher-notification-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  background: #D96B27;
+  border-radius: 50%;
+}
+
+.teacher-topbar-divider {
+  width: 1px;
+  height: 32px;
+  background: #E2E8F0;
+}
+
+.teacher-profile-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.teacher-avatar {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #EAF1F7;
+  color: #17365D;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.teacher-profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.teacher-profile-info strong {
+  color: #243247;
+  font-size: 11px;
+}
+
+.teacher-profile-info span {
+  color: #8795A6;
+  font-size: 9px;
+}
+
+.teacher-profile-button > svg {
+  color: #8795A6;
+}
+
+.teacher-mobile-menu {
+  display: none;
+}
+
+/* PAGE CONTENT */
+
+.teacher-content {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  box-sizing: border-box;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 850px) {
+  .teacher-sidebar {
+    width: 230px;
+  }
+
+  .teacher-main {
+    width: calc(100% - 230px);
+    margin-left: 230px;
+  }
+
+  .teacher-topbar {
+    padding: 0 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  .teacher-sidebar {
+    display: none;
+  }
+
+  .teacher-main {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .teacher-topbar {
+    height: 65px;
+    min-height: 65px;
+    padding: 0 15px;
+    gap: 10px;
+  }
+
+  .teacher-mobile-menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: #17365D;
+  }
+
+  .teacher-topbar-search {
+    flex: 1;
+    width: auto;
+    max-width: none;
+  }
+
+  .teacher-topbar-search input {
+    font-size: 10px;
+  }
+
+  .teacher-topbar-actions {
+    gap: 10px;
+  }
+
+  .teacher-profile-info,
+  .teacher-profile-button > svg,
+  .teacher-topbar-divider {
+    display: none;
+  }
+}

@@ -1,0 +1,641 @@
+
+/* =====================================
+   READRIGHT - STUDENT MANAGEMENT
+===================================== */
+
+.student-management-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 32px;
+  color: #243247;
+  box-sizing: border-box;
+}
+
+/* PAGE HEADER */
+
+.sm-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.sm-eyebrow {
+  color: #D96B27;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.sm-page-header h1 {
+  color: #17365D;
+  font-size: 27px;
+  margin: 10px 0 8px;
+}
+
+.sm-page-header p {
+  color: #718096;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.sm-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* BUTTONS */
+
+.sm-primary-button,
+.sm-secondary-button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.sm-primary-button {
+  background: #D96B27;
+  color: #FFFFFF;
+  border: 1px solid #D96B27;
+}
+
+.sm-primary-button:hover {
+  background: #BD591D;
+  border-color: #BD591D;
+}
+
+.sm-secondary-button {
+  background: #FFFFFF;
+  color: #526176;
+  border: 1px solid #E1E7EF;
+}
+
+.sm-secondary-button:hover {
+  background: #F5F7FA;
+  border-color: #C8D2DE;
+}
+
+/* STATISTICS */
+
+.sm-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 24px;
+}
+
+.sm-stat-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  background: #FFFFFF;
+  border: 1px solid #E8EDF3;
+  border-radius: 12px;
+  transition: 0.2s ease;
+}
+
+.sm-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 20px rgba(23, 54, 93, 0.06);
+}
+
+.sm-stat-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 11px;
+}
+
+.sm-stat-icon.blue {
+  background: #EAF1F7;
+  color: #245A81;
+}
+
+.sm-stat-icon.teal {
+  background: #EAF4F2;
+  color: #2A817D;
+}
+
+.sm-stat-icon.orange {
+  background: #FFF0E5;
+  color: #D96B27;
+}
+
+.sm-stat-icon.purple {
+  background: #F1EDFA;
+  color: #8061B0;
+}
+
+.sm-stat-card span {
+  display: block;
+  color: #718096;
+  font-size: 10px;
+  margin-bottom: 5px;
+}
+
+.sm-stat-card h2 {
+  color: #17365D;
+  font-size: 24px;
+  margin: 0 0 4px;
+}
+
+.sm-stat-card small {
+  color: #9AA6B5;
+  font-size: 9px;
+}
+
+/* STUDENT TABLE PANEL */
+
+.sm-table-panel {
+  width: 100%;
+  min-width: 0;
+  padding: 23px;
+  background: #FFFFFF;
+  border: 1px solid #E8EDF3;
+  border-radius: 12px;
+}
+
+.sm-table-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.sm-table-heading h2 {
+  color: #17365D;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+
+.sm-table-heading p {
+  color: #8795A6;
+  font-size: 10px;
+}
+
+.sm-record-count {
+  padding: 7px 11px;
+  background: #EAF1F7;
+  color: #245A81;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* FILTER TOOLBAR */
+
+.sm-filter-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.sm-search-box {
+  width: 350px;
+  max-width: 100%;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  border: 1px solid #E1E7EF;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #8795A6;
+}
+
+.sm-search-box:focus-within {
+  border-color: #245A81;
+  box-shadow: 0 0 0 3px rgba(36, 90, 129, 0.08);
+}
+
+.sm-search-box input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #243247;
+  font-size: 11px;
+}
+
+.sm-search-box input::placeholder {
+  color: #A0AAB8;
+}
+
+.sm-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #8795A6;
+}
+
+.sm-filter-group select {
+  height: 40px;
+  min-width: 125px;
+  padding: 0 10px;
+  border: 1px solid #E1E7EF;
+  border-radius: 7px;
+  outline: none;
+  background: #FFFFFF;
+  color: #526176;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.sm-filter-group select:focus {
+  border-color: #245A81;
+}
+
+/* TABLE */
+
+.sm-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.sm-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sm-table thead {
+  background: #F7F9FB;
+}
+
+.sm-table th {
+  padding: 14px 13px;
+  color: #8795A6;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.sm-table td {
+  padding: 15px 13px;
+  color: #66758A;
+  font-size: 10px;
+  border-bottom: 1px solid #F0F2F5;
+}
+
+.sm-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.sm-table tbody tr:hover {
+  background: #FAFBFC;
+}
+
+.sm-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* STUDENT INFORMATION */
+
+.sm-student-info {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 180px;
+}
+
+.sm-student-avatar {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #EAF1F7;
+  color: #245A81;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.sm-student-info > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sm-student-info strong {
+  color: #243247;
+  font-size: 10px;
+}
+
+.sm-student-info small {
+  color: #8795A6;
+  font-size: 9px;
+}
+
+.sm-grade-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sm-grade-info strong {
+  color: #243247;
+  font-size: 10px;
+}
+
+.sm-grade-info small {
+  color: #8795A6;
+  font-size: 9px;
+}
+
+/* LEARNING PROGRESS */
+
+.sm-progress-info {
+  min-width: 115px;
+}
+
+.sm-progress-info > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.sm-progress-track {
+  width: 75px;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #EDF1F5;
+}
+
+.sm-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #2A817D;
+}
+
+.sm-progress-info span {
+  color: #526176;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+/* STATUS */
+
+.sm-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.sm-status.active {
+  background: #EAF4F2;
+  color: #2A817D;
+}
+
+.sm-status.inactive {
+  background: #FFF0E5;
+  color: #D96B27;
+}
+
+/* VIEW BUTTON */
+
+.sm-view-button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #E1E7EF;
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #245A81;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.sm-view-button:hover {
+  background: #EAF1F7;
+  border-color: #245A81;
+}
+
+/* EMPTY STATE */
+
+.sm-empty-state {
+  padding: 35px 15px !important;
+  color: #8795A6 !important;
+  text-align: center;
+  font-size: 12px !important;
+}
+
+/* STUDENT DETAILS MODAL */
+
+.sm-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 32, 52, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.sm-details-modal {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 30px;
+  border-radius: 15px;
+  background: #FFFFFF;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15);
+  text-align: center;
+  animation: sm-modal-enter 0.2s ease;
+}
+
+@keyframes sm-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sm-modal-close {
+  position: absolute;
+  top: 13px;
+  right: 16px;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: #F5F7FA;
+  color: #66758A;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.sm-modal-close:hover {
+  background: #EAF1F7;
+  color: #17365D;
+}
+
+.sm-modal-avatar {
+  width: 65px;
+  height: 65px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: #EAF1F7;
+  color: #245A81;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.sm-details-modal h2 {
+  color: #17365D;
+  font-size: 19px;
+  margin-bottom: 6px;
+}
+
+.sm-modal-email {
+  color: #8795A6;
+  font-size: 11px;
+}
+
+.sm-detail-list {
+  margin: 24px 0;
+  border-top: 1px solid #E8EDF3;
+  text-align: left;
+}
+
+.sm-detail-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 2px;
+  border-bottom: 1px solid #F0F2F5;
+}
+
+.sm-detail-list span {
+  color: #8795A6;
+  font-size: 10px;
+}
+
+.sm-detail-list strong {
+  color: #243247;
+  font-size: 10px;
+  text-align: right;
+}
+
+.sm-modal-button {
+  width: 100%;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 1100px) {
+  .sm-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 750px) {
+  .student-management-page {
+    padding: 23px;
+  }
+
+  .sm-filter-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sm-search-box {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .sm-filter-group {
+    flex-wrap: wrap;
+  }
+
+  .sm-filter-group select {
+    flex: 1;
+  }
+}
+
+@media (max-width: 550px) {
+  .student-management-page {
+    padding: 20px 15px;
+  }
+
+  .sm-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sm-page-header h1 {
+    font-size: 23px;
+  }
+
+  .sm-header-actions {
+    width: 100%;
+  }
+
+  .sm-header-actions button {
+    flex: 1;
+  }
+
+  .sm-stats-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .sm-stat-card {
+    padding: 16px;
+  }
+
+  .sm-table-panel {
+    padding: 16px;
+  }
+
+  .sm-table-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sm-record-count {
+    align-self: flex-start;
+  }
+
+  .sm-details-modal {
+    padding: 25px 20px;
+  }
+}

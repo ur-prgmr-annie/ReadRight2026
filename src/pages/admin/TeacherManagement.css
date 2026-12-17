@@ -1,0 +1,771 @@
+
+/* =================================
+   ADMIN TEACHER MANAGEMENT
+================================= */
+
+.admin-teachers-page {
+  width: 100%;
+  color: #26364a;
+  font-family: "Inter", sans-serif;
+}
+
+/* PAGE HEADER */
+
+.admin-teachers-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.admin-teachers-breadcrumb {
+  display: block;
+  color: #8995a5;
+  font-size: 11px;
+  margin-bottom: 9px;
+}
+
+.admin-teachers-header h1 {
+  color: #17365D;
+  font-size: 25px;
+  font-weight: 750;
+  margin: 0 0 7px;
+}
+
+.admin-teachers-header p {
+  color: #8290a3;
+  font-size: 13px;
+  margin: 0;
+}
+
+.admin-teachers-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 17px;
+  background: #D96B27;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.2s ease;
+}
+
+.admin-teachers-add-btn:hover {
+  background: #bf581b;
+  transform: translateY(-1px);
+}
+
+/* SUMMARY CARDS */
+
+.admin-teachers-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 23px;
+}
+
+.admin-teacher-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 19px;
+  background: #ffffff;
+  border: 1px solid #e9edf2;
+  border-radius: 11px;
+  box-shadow: 0 2px 8px rgba(23, 54, 93, 0.025);
+}
+
+.admin-teacher-stat-icon {
+  width: 45px;
+  height: 45px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.admin-teacher-stat-icon.blue {
+  background: #eaf1f7;
+  color: #245a81;
+}
+
+.admin-teacher-stat-icon.teal {
+  background: #eaf4f2;
+  color: #2a817d;
+}
+
+.admin-teacher-stat-icon.orange {
+  background: #fff0e5;
+  color: #d96b27;
+}
+
+.admin-teacher-stat-icon.purple {
+  background: #f1edfa;
+  color: #8064b5;
+}
+
+.admin-teacher-stat-card span {
+  display: block;
+  color: #8290a3;
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+
+.admin-teacher-stat-card h2 {
+  color: #17365D;
+  font-size: 23px;
+  font-weight: 750;
+  margin: 0 0 4px;
+}
+
+.admin-teacher-stat-card small {
+  color: #9aa5b3;
+  font-size: 10px;
+}
+
+/* TEACHER RECORDS CARD */
+
+.admin-teachers-card {
+  background: #ffffff;
+  border: 1px solid #e9edf2;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(23, 54, 93, 0.025);
+}
+
+.admin-teachers-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 21px 23px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.admin-teachers-card-header h2 {
+  color: #17365D;
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 5px;
+}
+
+.admin-teachers-card-header p {
+  color: #929eac;
+  font-size: 11px;
+  margin: 0;
+}
+
+.admin-teachers-count {
+  color: #245a81;
+  background: #eaf1f7;
+  padding: 7px 11px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* SEARCH AND FILTERS */
+
+.admin-teachers-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 23px;
+}
+
+.admin-teachers-search {
+  height: 40px;
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  background: #f7f9fb;
+  border: 1px solid #e6ebf1;
+  border-radius: 8px;
+  color: #8995a5;
+}
+
+.admin-teachers-search:focus-within {
+  border-color: #245a81;
+  background: #ffffff;
+}
+
+.admin-teachers-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #26364a;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.admin-teachers-search input::placeholder {
+  color: #a0aab6;
+}
+
+.admin-teachers-filter {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  background: #ffffff;
+  border: 1px solid #e6ebf1;
+  border-radius: 8px;
+  color: #8290a3;
+}
+
+.admin-teachers-filter select {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #53657a;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* TEACHER TABLE */
+
+.admin-teachers-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-teachers-table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.admin-teachers-table thead {
+  background: #f7f9fb;
+}
+
+.admin-teachers-table th {
+  padding: 13px 16px;
+  color: #8290a3;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.admin-teachers-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #edf0f4;
+  color: #53657a;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.admin-teachers-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-teachers-table tbody tr:hover {
+  background: #fbfcfe;
+}
+
+/* TEACHER NAME */
+
+.admin-teacher-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-teacher-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #eaf1f7;
+  color: #245a81;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 750;
+  flex-shrink: 0;
+}
+
+.admin-teacher-name-cell strong {
+  display: block;
+  color: #26364a;
+  font-size: 11px;
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+
+.admin-teacher-name-cell span {
+  display: block;
+  color: #98a3b0;
+  font-size: 10px;
+}
+
+/* STATUS */
+
+.admin-teacher-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.admin-teacher-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.admin-teacher-status.active {
+  color: #2a817d;
+}
+
+.admin-teacher-status.active > span {
+  background: #2a9d78;
+}
+
+.admin-teacher-status.inactive {
+  color: #a0a8b2;
+}
+
+.admin-teacher-status.inactive > span {
+  background: #a0a8b2;
+}
+
+/* ACTION BUTTONS */
+
+.admin-teacher-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.admin-teacher-actions button {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #8290a3;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.admin-teacher-actions button:hover {
+  background: #eaf1f7;
+  color: #245a81;
+}
+
+.admin-teacher-actions button.delete:hover {
+  background: #fff0ed;
+  color: #d9534f;
+}
+
+.admin-teachers-empty {
+  padding: 35px !important;
+  text-align: center;
+  color: #98a3b0 !important;
+}
+
+/* =================================
+   MODALS
+================================= */
+
+.admin-teachers-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(15, 31, 50, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.admin-teachers-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.16);
+}
+
+.admin-teachers-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 22px 24px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.admin-teachers-modal-header h2 {
+  color: #17365D;
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+.admin-teachers-modal-header p {
+  color: #8995a5;
+  font-size: 11px;
+  margin: 0;
+}
+
+.admin-teachers-modal-header > button {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3f5f8;
+  border: none;
+  border-radius: 7px;
+  color: #53657a;
+  cursor: pointer;
+}
+
+.admin-teachers-modal-header > button:hover {
+  background: #e8edf3;
+}
+
+.admin-teachers-modal-body {
+  padding: 22px 24px;
+}
+
+/* FORM */
+
+.admin-teachers-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 17px;
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-teachers-form-group label {
+  color: #53657a;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.admin-teachers-form-group input,
+.admin-teachers-form-group select {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid #e2e8ef;
+  border-radius: 7px;
+  outline: none;
+  background: #ffffff;
+  color: #26364a;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.admin-teachers-form-group input:focus,
+.admin-teachers-form-group select:focus {
+  border-color: #245a81;
+  box-shadow: 0 0 0 3px rgba(36, 90, 129, 0.08);
+}
+
+.admin-teachers-form-row {
+  display: flex;
+  gap: 14px;
+}
+
+.admin-teachers-notice {
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff8ed;
+  color: #9b6a30;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* MODAL FOOTER */
+
+.admin-teachers-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 17px 24px;
+  border-top: 1px solid #edf0f4;
+}
+
+.admin-teachers-cancel-btn,
+.admin-teachers-save-btn,
+.admin-teachers-delete-btn {
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: 0.2s ease;
+}
+
+.admin-teachers-cancel-btn {
+  background: #ffffff;
+  border: 1px solid #dfe5ec;
+  color: #53657a;
+}
+
+.admin-teachers-cancel-btn:hover {
+  background: #f5f7fa;
+}
+
+.admin-teachers-save-btn {
+  background: #D96B27;
+  border: 1px solid #D96B27;
+  color: #ffffff;
+}
+
+.admin-teachers-save-btn:hover {
+  background: #bf581b;
+}
+
+.admin-teachers-delete-btn {
+  background: #d9534f;
+  border: 1px solid #d9534f;
+  color: #ffffff;
+}
+
+.admin-teachers-delete-btn:hover {
+  background: #bd3d39;
+}
+
+/* TEACHER DETAILS */
+
+.admin-teacher-details {
+  padding: 25px;
+  text-align: center;
+}
+
+.admin-teacher-details-avatar {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: #eaf1f7;
+  color: #245a81;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.admin-teacher-details h3 {
+  color: #17365D;
+  font-size: 17px;
+  margin: 0 0 5px;
+}
+
+.admin-teacher-details > p {
+  color: #8995a5;
+  font-size: 11px;
+  margin: 0 0 23px;
+}
+
+.admin-teacher-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  text-align: left;
+}
+
+.admin-teacher-details-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px;
+  background: #f7f9fb;
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.admin-teacher-details-grid span {
+  color: #8995a5;
+  font-size: 10px;
+}
+
+.admin-teacher-details-grid strong {
+  color: #26364a;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.admin-teacher-details-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+/* DELETE CONFIRMATION */
+
+.admin-teachers-confirm-modal {
+  width: 100%;
+  max-width: 390px;
+  background: #ffffff;
+  border-radius: 13px;
+  padding: 28px;
+  text-align: center;
+  box-sizing: border-box;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.16);
+}
+
+.admin-teachers-delete-icon {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff0ed;
+  color: #d9534f;
+}
+
+.admin-teachers-confirm-modal h2 {
+  color: #17365D;
+  font-size: 18px;
+  margin: 0 0 9px;
+}
+
+.admin-teachers-confirm-modal p {
+  color: #8290a3;
+  font-size: 11px;
+  line-height: 1.7;
+  margin: 0 0 22px;
+}
+
+.admin-teachers-confirm-modal p strong {
+  color: #26364a;
+}
+
+.admin-teachers-confirm-modal .admin-teachers-modal-footer {
+  padding: 0;
+  border: none;
+}
+
+/* =================================
+   RESPONSIVE DESIGN
+================================= */
+
+@media (max-width: 1100px) {
+  .admin-teachers-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-teachers-header {
+    align-items: flex-start;
+  }
+
+  .admin-teachers-header h1 {
+    font-size: 22px;
+  }
+
+  .admin-teachers-toolbar {
+    flex-wrap: wrap;
+    padding: 15px;
+  }
+
+  .admin-teachers-search {
+    flex-basis: 100%;
+  }
+
+  .admin-teachers-card-header {
+    padding: 18px 15px;
+  }
+
+  .admin-teachers-table {
+    min-width: 850px;
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-teachers-header {
+    flex-direction: column;
+  }
+
+  .admin-teachers-add-btn {
+    width: 100%;
+  }
+
+  .admin-teachers-stats {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .admin-teacher-stat-card {
+    padding: 15px;
+  }
+
+  .admin-teachers-card-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-teachers-filter {
+    flex: 1;
+  }
+
+  .admin-teachers-filter select {
+    width: 100%;
+  }
+
+  .admin-teachers-form-row {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .admin-teachers-modal-header,
+  .admin-teachers-modal-body {
+    padding: 18px;
+  }
+
+  .admin-teachers-modal-footer {
+    padding: 15px 18px;
+  }
+
+  .admin-teacher-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-teacher-details {
+    padding: 20px 18px;
+  }
+}

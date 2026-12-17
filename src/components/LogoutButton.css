@@ -1,0 +1,29 @@
+
+.logout-button-wrapper {
+  width: 100%;
+}
+
+.logout-button-wrapper button {
+  cursor: pointer;
+}
+
+.logout-button-wrapper button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.logout-spinner {
+  animation: logoutSpin 1s linear infinite;
+}
+
+@keyframes logoutSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.logout-error {
+  margin: 7px 0 0;
+  color: #dc4545;
+  font-size: 11px;
+}

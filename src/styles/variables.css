@@ -1,0 +1,33 @@
+
+:root {
+  /* ReadRight Brand Colors */
+  --primary: #17365D;
+  --primary-light: #245A81;
+  --secondary: #D96B27;
+  --teal: #2A817D;
+
+  /* Background Colors */
+  --background: #F5F7FA;
+  --surface: #FFFFFF;
+  --surface-blue: #EAF1F7;
+  --surface-orange: #FFF0E5;
+  --surface-teal: #EAF4F2;
+
+  /* Text Colors */
+  --text-primary: #243247;
+  --text-secondary: #718096;
+  --text-light: #FFFFFF;
+
+  /* Borders and Shadows */
+  --border: #E2E8F0;
+  --shadow: 0 4px 15px rgba(23, 54, 93, 0.06);
+
+  /* Layout */
+  --sidebar-width: 250px;
+  --header-height: 68px;
+
+  /* Rounded Corners */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}

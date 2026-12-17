@@ -1,0 +1,144 @@
+
+/* =====================================
+   READRIGHT - TEACHER SIDEBAR
+===================================== */
+
+.teacher-sidebar {
+  width: 255px;
+  height: 100vh;
+  min-height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 27px 17px;
+  background: #17365D;
+  color: #FFFFFF;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 1000;
+  box-sizing: border-box;
+}
+
+/* BRAND */
+
+.teacher-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 7px 35px;
+}
+
+.teacher-sidebar-logo {
+  width: 43px;
+  height: 43px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: #D96B27;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.teacher-sidebar-brand h2 {
+  margin: 0;
+  color: #FFFFFF;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.teacher-sidebar-brand span {
+  display: block;
+  margin-top: 4px;
+  color: #BACBDD;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+/* LABELS */
+
+.teacher-sidebar-label {
+  padding: 0 12px;
+  margin-bottom: 13px;
+  color: #9CB2CA;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+/* NAVIGATION */
+
+.teacher-sidebar-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.teacher-sidebar-link {
+  width: 100%;
+  min-height: 45px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #D1DCE9;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.teacher-sidebar-link:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #FFFFFF;
+}
+
+.teacher-sidebar-link.active {
+  background: #D96B27;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+/* BOTTOM SECTION */
+
+.teacher-sidebar-bottom {
+  margin-top: auto;
+  padding-top: 35px;
+}
+
+.teacher-sidebar-bottom .teacher-sidebar-label {
+  margin-bottom: 13px;
+}
+
+.teacher-logout-link {
+  margin-top: 5px;
+}
+
+.teacher-sidebar-version {
+  padding: 30px 12px 0;
+  color: #91A8C1;
+  font-size: 10px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 850px) {
+  .teacher-sidebar {
+    width: 230px;
+  }
+}
+
+@media (max-width: 600px) {
+  .teacher-sidebar {
+    display: none;
+  }
+}
