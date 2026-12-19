@@ -292,3 +292,63 @@
     font-size: 10px;
   }
 }
+
+/* ACCOUNT TYPE INDICATORS */
+
+.login-account-types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.login-account-types div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 5px;
+  border: 1px solid #e5ebf1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #526477;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.login-account-types div:first-child {
+  color: #245a81;
+  background: #eaf1f8;
+}
+
+.login-account-types div:nth-child(2) {
+  color: #2a817d;
+  background: #eaf4f2;
+}
+
+.login-account-types div:nth-child(3) {
+  color: #d96b27;
+  background: #fff0e5;
+}
+
+.login-teacher-note {
+  margin: 18px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  color: #718096;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@media (max-width: 360px) {
+  .login-account-types {
+    gap: 5px;
+  }
+
+  .login-account-types div {
+    gap: 3px;
+    font-size: 10px;
+  }
+}

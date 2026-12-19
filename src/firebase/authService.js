@@ -83,10 +83,8 @@ export const registerStudent = async (formData) => {
   }
 };
 
-// ========================================
-// STUDENT LOGIN
-// ========================================
-export const loginStudent = async (email, password) => {
+
+export const authenticateUser = async (email, password) => {
   try {
     const userCredential = await signInWithEmailAndPassword(
       auth,
@@ -96,41 +94,99 @@ export const loginStudent = async (email, password) => {
 
     const user = userCredential.user;
 
-    // Retrieve the user's Firestore profile
     const profile = await getUserProfile(user.uid);
 
-    // Check whether a student profile exists
-    if (!profile || profile.role !== "student") {
+    if (!profile) {
       await signOut(auth);
 
       throw new Error(
-        "This account is not registered as a Student account."
+        "Your account profile could not be found. Please contact the administrator."
       );
     }
 
-    // Check account status
+    const allowedRoles = ["student", "teacher", "admin"];
+
+    if (!allowedRoles.includes(profile.role)) {
+      await signOut(auth);
+
+      throw new Error(
+        "Your account has an invalid role. Please contact the administrator."
+      );
+    }
+
+    if (profile.status === "pending") {
+      await signOut(auth);
+
+      const error = new Error(
+        "Your teacher registration is awaiting administrator approval."
+      );
+
+      error.code = "auth/account-pending";
+      throw error;
+    }
+
+    if (profile.status === "rejected") {
+      await signOut(auth);
+
+      const error = new Error(
+        "Your registration was not approved. Please contact the administrator."
+      );
+
+      error.code = "auth/account-rejected";
+      throw error;
+    }
+
+    if (profile.status === "suspended") {
+      await signOut(auth);
+
+      const error = new Error(
+        "Your account has been suspended. Please contact the administrator."
+      );
+
+      error.code = "auth/account-suspended";
+      throw error;
+    }
+
     if (profile.status !== "active") {
       await signOut(auth);
 
       throw new Error(
-        "Your account is not active. Please contact the administrator."
+        "Your account status is invalid. Please contact the administrator."
       );
     }
 
     return {
       user,
-      profile
+      profile,
+      role: profile.role
     };
 
   } catch (error) {
-    console.error("Student login error:", error);
+    console.error("Authentication error:", error);
     throw error;
   }
 };
 
-// ========================================
-// LOGOUT
-// ========================================
+// Keep this function for compatibility with existing components.
+export const loginStudent = async (email, password) => {
+  const result = await authenticateUser(email, password);
+
+  if (result.role !== "student") {
+    await signOut(auth);
+
+    throw new Error(
+      "This account is not registered as a Student account."
+    );
+  }
+
+  return {
+    user: result.user,
+    profile: result.profile
+  };
+};
+
+
+
 export const logoutUser = async () => {
   try {
     await signOut(auth);
@@ -149,6 +205,57 @@ export const resetUserPassword = async (email) => {
     return true;
   } catch (error) {
     console.error("Password reset error:", error);
+    throw error;
+  }
+};
+
+export const registerTeacher = async (teacherData) => {
+  let userCredential = null;
+
+  try {
+    userCredential = await createUserWithEmailAndPassword(
+      auth,
+      teacherData.email.trim(),
+      teacherData.password
+    );
+
+    const user = userCredential.user;
+
+    await createTeacherProfile(user.uid, {
+      firstName: teacherData.firstName,
+      lastName: teacherData.lastName,
+      email: teacherData.email.trim(),
+      schoolName: teacherData.schoolName,
+      position: teacherData.position
+    });
+
+    // Registration is pending, so do not leave the teacher signed in.
+    await signOut(auth);
+
+    return {
+      uid: user.uid,
+      email: user.email,
+      status: "pending"
+    };
+  } catch (error) {
+    console.error("Teacher registration failed:", error);
+
+    // Remove the newly created Authentication account if
+    // the Firestore profile could not be created.
+    if (userCredential?.user) {
+      try {
+        await deleteUser(userCredential.user);
+      } catch (cleanupError) {
+        console.error("Unable to clean up incomplete account:", cleanupError);
+
+        try {
+          await signOut(auth);
+        } catch (signOutError) {
+          console.error("Unable to sign out after registration error:", signOutError);
+        }
+      }
+    }
+
     throw error;
   }
 };

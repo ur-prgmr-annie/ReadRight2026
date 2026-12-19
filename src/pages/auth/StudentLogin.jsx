@@ -9,10 +9,13 @@ import {
   EyeOff,
   LogIn,
   AlertCircle,
-  LoaderCircle
+  LoaderCircle,
+  GraduationCap,
+  ShieldCheck,
+  Users
 } from "lucide-react";
 
-import { loginStudent } from "../../firebase/authService";
+import { authenticateUser } from "../../firebase/authService";
 import "./StudentLogin.css";
 
 function StudentLogin() {
@@ -34,6 +37,8 @@ function StudentLogin() {
       ...previous,
       [name]: value
     }));
+
+    setError("");
   };
 
   const handleSubmit = async (e) => {
@@ -48,14 +53,27 @@ function StudentLogin() {
     try {
       setLoading(true);
 
-      const result = await loginStudent(
+      const result = await authenticateUser(
         formData.email,
         formData.password
       );
 
-      if (result.profile.role === "student") {
-        navigate("/student/dashboard", { replace: true });
+      // Redirect according to the verified Firestore role.
+      const roleRoutes = {
+        student: "/student/dashboard",
+        teacher: "/teacher/dashboard",
+        admin: "/admin/dashboard"
+      };
+
+      const destination = roleRoutes[result.role];
+
+      if (!destination) {
+        setError("Your account role is not recognized.");
+        return;
       }
+
+      navigate(destination, { replace: true });
+
     } catch (err) {
       console.error("Login failed:", err);
 
@@ -78,9 +96,16 @@ function StudentLogin() {
           setError("Network error. Please check your internet connection.");
           break;
 
+        case "auth/account-pending":
+        case "auth/account-rejected":
+        case "auth/account-suspended":
+          setError(err.message);
+          break;
+
         default:
           setError(err.message || "Unable to log in. Please try again.");
       }
+
     } finally {
       setLoading(false);
     }
@@ -90,7 +115,7 @@ function StudentLogin() {
     <div className="student-login-page">
       <div className="student-login-container">
 
-        {/* Brand */}
+        {/* BRAND */}
         <div className="student-login-brand">
           <div className="student-login-logo">
             <BookOpen size={29} />
@@ -103,7 +128,7 @@ function StudentLogin() {
           <p>Read, Learn, and Grow</p>
         </div>
 
-        {/* Login Card */}
+        {/* LOGIN CARD */}
         <div className="student-login-card">
 
           <div className="student-login-heading">
@@ -114,19 +139,38 @@ function StudentLogin() {
             <h2>Welcome Back!</h2>
 
             <p>
-              Sign in to continue your reading and learning journey.
+              Sign in to your ReadRight account and
+              continue your learning journey.
             </p>
           </div>
 
-          {/* Error Message */}
+          {/* ACCOUNT TYPES */}
+          <div className="login-account-types">
+            <div>
+              <GraduationCap size={17} />
+              <span>Student</span>
+            </div>
+
+            <div>
+              <Users size={17} />
+              <span>Teacher</span>
+            </div>
+
+            <div>
+              <ShieldCheck size={17} />
+              <span>Admin</span>
+            </div>
+          </div>
+
+          {/* ERROR MESSAGE */}
           {error && (
-            <div className="student-login-alert">
+            <div className="student-login-alert" role="alert">
               <AlertCircle size={17} />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Login Form */}
+          {/* LOGIN FORM */}
           <form onSubmit={handleSubmit}>
 
             <div className="student-login-field">
@@ -142,7 +186,7 @@ function StudentLogin() {
                   placeholder="Enter your email address"
                   value={formData.email}
                   onChange={handleChange}
-                  autoComplete="email"
+                  autoComplete="username"
                   required
                 />
               </div>
@@ -175,7 +219,9 @@ function StudentLogin() {
                   type="button"
                   className="student-login-eye"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
                 >
                   {showPassword ? (
                     <EyeOff size={17} />
@@ -193,7 +239,10 @@ function StudentLogin() {
             >
               {loading ? (
                 <>
-                  <LoaderCircle size={17} className="student-login-spinner" />
+                  <LoaderCircle
+                    size={17}
+                    className="student-login-spinner"
+                  />
                   Signing In...
                 </>
               ) : (
@@ -206,10 +255,16 @@ function StudentLogin() {
 
           </form>
 
+          {/* REGISTRATION */}
           <div className="student-login-register">
-            Don't have a student account?
-            <Link to="/register">Create an Account</Link>
+            Don't have an account?
+            <Link to="/register">Register as a Student</Link>
           </div>
+
+          <p className="login-teacher-note">
+            Are you a teacher? Submit a teacher registration
+            application for administrator approval.
+          </p>
 
         </div>
 

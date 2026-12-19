@@ -1,0 +1,374 @@
+
+/* =========================================
+   TEACHER REGISTRATION PAGE
+========================================= */
+
+.teacher-register-page {
+  min-height: 100vh;
+  width: 100%;
+  padding: 40px 20px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: #f5f7fa;
+  font-family: "Inter", sans-serif;
+  box-sizing: border-box;
+}
+
+.teacher-register-container {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+/* BRAND */
+
+.teacher-register-brand {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.teacher-register-logo {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #17365d;
+  color: #ffffff;
+  border-radius: 14px;
+}
+
+.teacher-register-brand h1 {
+  margin: 0;
+  color: #17365d;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.teacher-register-brand h1 span {
+  color: #d96b27;
+}
+
+.teacher-register-brand p {
+  margin: 5px 0 0;
+  color: #718096;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+/* REGISTRATION CARD */
+
+.teacher-register-card {
+  width: 100%;
+  padding: 35px 38px;
+  background: #ffffff;
+  border: 1px solid #e8edf3;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(23, 54, 93, 0.07);
+  box-sizing: border-box;
+}
+
+.teacher-register-heading {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.teacher-register-heading-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d96b27;
+  background: #fff3eb;
+  border-radius: 13px;
+}
+
+.teacher-register-heading h2 {
+  margin: 0 0 8px;
+  color: #17365d;
+  font-size: 23px;
+  font-weight: 750;
+}
+
+.teacher-register-heading p {
+  max-width: 420px;
+  margin: 0 auto;
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ADMIN APPROVAL NOTICE */
+
+.teacher-register-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px;
+  margin-bottom: 25px;
+  color: #245a81;
+  background: #edf5fc;
+  border: 1px solid #d8e9f7;
+  border-radius: 10px;
+}
+
+.teacher-register-notice > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.teacher-register-notice strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.teacher-register-notice p {
+  margin: 0;
+  color: #526b82;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* SECTION TITLES */
+
+.teacher-register-section-title {
+  margin: 25px 0 15px;
+  padding-bottom: 9px;
+  color: #17365d;
+  border-bottom: 1px solid #e8edf3;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+/* FORM GRID */
+
+.teacher-register-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+/* FORM FIELDS */
+
+.teacher-register-field {
+  width: 100%;
+  margin-bottom: 17px;
+}
+
+.teacher-register-field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.teacher-register-input {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  background: #ffffff;
+  border: 1px solid #dce3eb;
+  border-radius: 9px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
+}
+
+.teacher-register-input:focus-within {
+  border-color: #245a81;
+  box-shadow: 0 0 0 3px rgba(36, 90, 129, 0.1);
+}
+
+.teacher-register-input > svg {
+  flex-shrink: 0;
+  color: #8a9aad;
+}
+
+.teacher-register-input input,
+.teacher-register-input select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  color: #26384d;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.teacher-register-input input::placeholder {
+  color: #a0acb9;
+}
+
+.teacher-register-input select {
+  cursor: pointer;
+}
+
+.teacher-register-field small {
+  display: block;
+  margin-top: 6px;
+  color: #8a96a5;
+  font-size: 11px;
+}
+
+/* PASSWORD VISIBILITY */
+
+.teacher-register-eye {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  color: #8a9aad;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.teacher-register-eye:hover {
+  color: #17365d;
+}
+
+/* ALERTS */
+
+.teacher-register-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.teacher-register-alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.teacher-register-alert.error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+}
+
+.teacher-register-alert.success {
+  color: #18794e;
+  background: #ecfdf3;
+  border: 1px solid #abefc6;
+}
+
+/* SUBMIT BUTTON */
+
+.teacher-register-submit {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  color: #ffffff;
+  background: #17365d;
+  border: none;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.teacher-register-submit:hover:not(:disabled) {
+  background: #245a81;
+  transform: translateY(-1px);
+}
+
+.teacher-register-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* LOADING SPINNER */
+
+.teacher-register-spinner {
+  animation: teacher-register-spin 1s linear infinite;
+}
+
+@keyframes teacher-register-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* LOGIN LINK */
+
+.teacher-register-login {
+  margin-top: 22px;
+  text-align: center;
+  color: #718096;
+  font-size: 12px;
+}
+
+.teacher-register-login a {
+  color: #d96b27;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.teacher-register-login a:hover {
+  text-decoration: underline;
+}
+
+/* FOOTER */
+
+.teacher-register-footer {
+  margin: 22px 0 0;
+  color: #9aa5b1;
+  text-align: center;
+  font-size: 11px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 600px) {
+  .teacher-register-page {
+    padding: 25px 14px;
+  }
+
+  .teacher-register-card {
+    padding: 27px 20px;
+  }
+
+  .teacher-register-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .teacher-register-heading h2 {
+    font-size: 21px;
+  }
+}
+
+@media (max-width: 380px) {
+  .teacher-register-card {
+    padding: 23px 15px;
+  }
+
+  .teacher-register-brand h1 {
+    font-size: 24px;
+  }
+}
