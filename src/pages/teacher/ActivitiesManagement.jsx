@@ -1,145 +1,477 @@
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../../context/AuthContext";
+import { getTeacherClasses } from "../../firebase/classService";
+
+import {
+  createActivity,
+  getTeacherActivities,
+  getTeacherActivitySubmissions,
+  gradeActivitySubmission
+} from "../../firebase/activityService";
+
 import "./ActivitiesManagement.css";
 
+const initialForm = {
+  title: "",
+  description: "",
+  instructions: "",
+  classId: "",
+  activityType: "reading",
+  totalPoints: 10,
+  dueDate: ""
+};
+
 function ActivitiesManagement() {
-  const [activities] = useState([
-    {
-      id: "ACT-001",
-      title: "Reading Comprehension Quiz",
-      type: "Quiz",
-      subject: "Reading",
-      grade: "Grade 7",
-      dueDate: "December 18, 2026",
-      totalItems: 15,
-      submissions: 28,
-      status: "Published",
-      description:
-        "Assess students' understanding of a reading passage through questions about the main idea, supporting details, and vocabulary.",
-      instructions:
-        "Read the assigned passage carefully. Answer all 15 questions. Review your answers before submitting your quiz.",
-    },
-    {
-      id: "ACT-002",
-      title: "Parts of Speech Exercise",
-      type: "Practice",
-      subject: "Grammar",
-      grade: "Grade 7",
-      dueDate: "December 19, 2026",
-      totalItems: 20,
-      submissions: 25,
-      status: "Published",
-      description:
-        "A grammar exercise that helps students identify and classify the eight parts of speech.",
-      instructions:
-        "Read each sentence and identify the correct part of speech of the highlighted word. Complete all 20 items.",
-    },
-    {
-      id: "ACT-003",
-      title: "Writing a Short Summary",
-      type: "Assignment",
-      subject: "Writing",
-      grade: "Grade 8",
-      dueDate: "December 20, 2026",
-      totalItems: 1,
-      submissions: 19,
-      status: "Published",
-      description:
-        "Students will demonstrate their ability to identify key information and write a concise summary.",
-      instructions:
-        "Read the provided article. Write a summary using your own words. Include the main idea and important supporting details.",
-    },
-    {
-      id: "ACT-004",
-      title: "Verb Tenses Assessment",
-      type: "Assessment",
-      subject: "Grammar",
-      grade: "Grade 8",
-      dueDate: "December 22, 2026",
-      totalItems: 25,
-      submissions: 0,
-      status: "Draft",
-      description:
-        "Evaluate students' understanding of present, past, and future verb tenses.",
-      instructions:
-        "Choose the correct verb form for each sentence. Answer all 25 questions.",
-    },
-    {
-      id: "ACT-005",
-      title: "Informational Text Analysis",
-      type: "Assignment",
-      subject: "Reading",
-      grade: "Grade 9",
-      dueDate: "December 23, 2026",
-      totalItems: 5,
-      submissions: 21,
-      status: "Published",
-      description:
-        "Students will analyze an informational text and identify its purpose, main ideas, and supporting evidence.",
-      instructions:
-        "Read the informational text and answer the guide questions. Support your answers with details from the passage.",
-    },
-    {
-      id: "ACT-006",
-      title: "Complex Sentence Construction",
-      type: "Practice",
-      subject: "Grammar",
-      grade: "Grade 10",
-      dueDate: "December 27, 2026",
-      totalItems: 10,
-      submissions: 0,
-      status: "Draft",
-      description:
-        "Practice constructing complex sentences using independent and dependent clauses.",
-      instructions:
-        "Construct 10 complex sentences. Use appropriate subordinating conjunctions and observe correct punctuation.",
-    },
-  ]);
+  const { currentUser, userProfile, loading: authLoading } = useAuth();
+
+  const [activities, setActivities] = useState([]);
+  const [classes, setClasses] = useState([]);
 
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState("All Grades");
   const [typeFilter, setTypeFilter] = useState("All Types");
   const [statusFilter, setStatusFilter] = useState("All Status");
+
   const [selectedActivity, setSelectedActivity] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+  const [selectedSubmission, setSelectedSubmission] = useState(null);
 
-  const filteredActivities = activities.filter((activity) => {
-    const matchesSearch =
-      activity.title.toLowerCase().includes(search.toLowerCase()) ||
-      activity.id.toLowerCase().includes(search.toLowerCase()) ||
-      activity.subject.toLowerCase().includes(search.toLowerCase());
+  const [gradeScore, setGradeScore] = useState("");
+  const [gradeFeedback, setGradeFeedback] = useState("");
 
-    const matchesGrade =
-      gradeFilter === "All Grades" || activity.grade === gradeFilter;
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [form, setForm] = useState(initialForm);
 
-    const matchesType =
-      typeFilter === "All Types" || activity.type === typeFilter;
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [submissionsLoading, setSubmissionsLoading] = useState(false);
+  const [grading, setGrading] = useState(false);
 
-    const matchesStatus =
-      statusFilter === "All Status" || activity.status === statusFilter;
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-    return matchesSearch && matchesGrade && matchesType && matchesStatus;
-  });
+  // =====================================
+  // LOAD TEACHER DATA
+  // =====================================
+
+  useEffect(() => {
+    if (authLoading) return;
+
+    if (!currentUser || userProfile?.role !== "teacher") {
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+
+    const loadData = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const [teacherClasses, teacherActivities] = await Promise.all([
+          getTeacherClasses(currentUser.uid),
+          getTeacherActivities(currentUser.uid)
+        ]);
+
+        if (!active) return;
+
+        const activeClasses = teacherClasses.filter(
+          (item) => item.status === "active"
+        );
+
+        setClasses(activeClasses);
+        setActivities(teacherActivities);
+
+        setForm((previous) => ({
+          ...previous,
+          classId: previous.classId || activeClasses[0]?.id || ""
+        }));
+      } catch (err) {
+        console.error("Error loading activities:", err);
+
+        if (active) {
+          setError(err.message || "Unable to load activities.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadData();
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser, userProfile, authLoading]);
+
+  // =====================================
+  // FILTER ACTIVITIES
+  // =====================================
+
+  const filteredActivities = useMemo(() => {
+    return activities.filter((activity) => {
+      const classInfo = classes.find(
+        (item) => item.id === activity.classId
+      );
+
+      const grade = classInfo?.gradeLevel || "Unassigned";
+      const activityType = activity.activityType || "";
+
+      const searchValue = search.toLowerCase();
+
+      const matchesSearch =
+        activity.title?.toLowerCase().includes(searchValue) ||
+        activity.id?.toLowerCase().includes(searchValue) ||
+        activity.description?.toLowerCase().includes(searchValue);
+
+      const matchesGrade =
+        gradeFilter === "All Grades" || grade === gradeFilter;
+
+      const matchesType =
+        typeFilter === "All Types" || activityType === typeFilter;
+
+      const matchesStatus =
+        statusFilter === "All Status" ||
+        activity.status === statusFilter.toLowerCase();
+
+      return matchesSearch && matchesGrade && matchesType && matchesStatus;
+    });
+  }, [activities, classes, search, gradeFilter, typeFilter, statusFilter]);
+
+  // =====================================
+  // STATISTICS
+  // =====================================
 
   const publishedCount = activities.filter(
-    (activity) => activity.status === "Published"
+    (activity) => activity.status === "published"
   ).length;
 
   const draftCount = activities.filter(
-    (activity) => activity.status === "Draft"
+    (activity) => activity.status === "draft"
   ).length;
 
   const totalSubmissions = activities.reduce(
-    (total, activity) => total + activity.submissions,
+    (total, activity) => total + (Number(activity.submissions) || 0),
     0
   );
 
+  const gradedCount = submissions.filter(
+    (submission) => submission.status === "graded"
+  ).length;
+
+  const pendingCount = submissions.filter(
+    (submission) => submission.status === "submitted"
+  ).length;
+
+  // =====================================
+  // FORMAT DATE
+  // =====================================
+
+  const formatDate = (dateValue) => {
+    if (!dateValue) return "No due date";
+
+    let date;
+
+    if (typeof dateValue === "string") {
+      date = new Date(`${dateValue.slice(0, 10)}T00:00:00`);
+    } else if (dateValue?.toDate) {
+      date = dateValue.toDate();
+    } else {
+      return "No due date";
+    }
+
+    if (Number.isNaN(date.getTime())) {
+      return "No due date";
+    }
+
+    return date.toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric"
+    });
+  };
+
+  const formatSubmissionDate = (dateValue) => {
+    if (!dateValue) return "Not available";
+
+    let date;
+
+    if (dateValue?.toDate) {
+      date = dateValue.toDate();
+    } else if (typeof dateValue === "string") {
+      date = new Date(dateValue);
+    } else {
+      return "Not available";
+    }
+
+    if (Number.isNaN(date.getTime())) {
+      return "Not available";
+    }
+
+    return date.toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit"
+    });
+  };
+
+  const getClassInfo = (classId) => {
+    return classes.find((item) => item.id === classId);
+  };
+
+  const getActivityTypeLabel = (type) => {
+    const labels = {
+      reading: "Reading",
+      grammar: "Grammar",
+      writing: "Writing",
+      summarization: "Summarization"
+    };
+
+    return labels[type] || type || "Activity";
+  };
+
+  const getGradeLabel = (classId) => {
+    const classInfo = getClassInfo(classId);
+
+    if (!classInfo) return "Unknown";
+
+    return `${classInfo.gradeLevel} - ${classInfo.section}`;
+  };
+
+  const getStudentName = (submission) => {
+    return (
+      submission.studentName ||
+      submission.studentFullName ||
+      submission.fullName ||
+      submission.studentId ||
+      "Unknown Student"
+    );
+  };
+
+  // =====================================
+  // LOAD ACTIVITY SUBMISSIONS
+  // =====================================
+
+  const loadActivitySubmissions = async (activity) => {
+    if (!currentUser || !activity) return;
+
+    setSubmissionsLoading(true);
+    setSubmissions([]);
+    setSelectedSubmission(null);
+    setError("");
+
+    try {
+      const result = await getTeacherActivitySubmissions(
+        currentUser.uid,
+        activity
+      );
+
+      setSubmissions(result);
+    } catch (err) {
+      console.error("Error loading activity submissions:", err);
+      setError(err.message || "Unable to load student submissions.");
+    } finally {
+      setSubmissionsLoading(false);
+    }
+  };
+
+  // =====================================
+  // OPEN ACTIVITY DETAILS
+  // =====================================
+
+  const handleViewActivity = async (activity) => {
+    setSelectedActivity(activity);
+    setSelectedSubmission(null);
+    setGradeScore("");
+    setGradeFeedback("");
+    setSubmissions([]);
+
+    await loadActivitySubmissions(activity);
+  };
+
+  // =====================================
+  // OPEN SUBMISSION FOR GRADING
+  // =====================================
+
+  const handleSelectSubmission = (submission) => {
+    setSelectedSubmission(submission);
+    setGradeScore(
+      submission.score !== undefined && submission.score !== null
+        ? String(submission.score)
+        : ""
+    );
+    setGradeFeedback(submission.feedback || "");
+    setError("");
+    setSuccess("");
+  };
+
+  // =====================================
+  // HANDLE FORM INPUT
+  // =====================================
+
+  const handleFormChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: name === "totalPoints" ? Number(value) : value
+    }));
+  };
+
+  // =====================================
+  // CREATE ACTIVITY
+  // =====================================
+
+  const handleCreateActivity = async (e, status) => {
+    e.preventDefault();
+
+    if (!currentUser) {
+      setError("You must be logged in.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      await createActivity(
+        currentUser.uid,
+        form.classId,
+        {
+          title: form.title,
+          description: form.description,
+          instructions: form.instructions,
+          activityType: form.activityType,
+          totalPoints: form.totalPoints,
+          dueDate: form.dueDate || null,
+          status
+        }
+      );
+
+      const updatedActivities = await getTeacherActivities(
+        currentUser.uid
+      );
+
+      setActivities(updatedActivities);
+
+      setForm({
+        ...initialForm,
+        classId: classes[0]?.id || ""
+      });
+
+      setShowCreateModal(false);
+
+      setSuccess(
+        status === "published"
+          ? "Activity published successfully."
+          : "Activity saved as draft successfully."
+      );
+    } catch (err) {
+      console.error("Error creating activity:", err);
+      setError(err.message || "Unable to create activity.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // =====================================
+  // GRADE STUDENT SUBMISSION
+  // =====================================
+
+  const handleGradeSubmission = async (e) => {
+    e.preventDefault();
+
+    if (!currentUser || !selectedSubmission || !selectedActivity) {
+      setError("Missing submission information.");
+      return;
+    }
+
+    if (gradeScore === "" || !Number.isFinite(Number(gradeScore))) {
+      setError("Please enter a valid score.");
+      return;
+    }
+
+    const score = Number(gradeScore);
+
+    if (score < 0 || score > selectedActivity.totalPoints) {
+      setError(
+        `Score must be between 0 and ${selectedActivity.totalPoints}.`
+      );
+      return;
+    }
+
+    setGrading(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      await gradeActivitySubmission(
+        currentUser.uid,
+        selectedSubmission.id,
+        score,
+        gradeFeedback
+      );
+
+      const updatedSubmissions = await getTeacherActivitySubmissions(
+        currentUser.uid,
+        selectedActivity
+      );
+
+      setSubmissions(updatedSubmissions);
+
+      const updatedSubmission = updatedSubmissions.find(
+        (item) => item.id === selectedSubmission.id
+      );
+
+      setSelectedSubmission(updatedSubmission || null);
+
+      setSuccess("Student submission graded successfully.");
+    } catch (err) {
+      console.error("Error grading submission:", err);
+      setError(err.message || "Unable to grade submission.");
+    } finally {
+      setGrading(false);
+    }
+  };
+
+  // =====================================
+  // LOADING AND ACCESS STATES
+  // =====================================
+
+  if (authLoading || loading) {
+    return (
+      <div className="activities-management-page">
+        <p>Loading activities...</p>
+      </div>
+    );
+  }
+
+  if (!currentUser || userProfile?.role !== "teacher") {
+    return (
+      <div className="activities-management-page">
+        <p>You are not authorized to access this page.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="activities-management-page">
+
       {/* PAGE HEADER */}
+
       <div className="activities-management-header">
         <div>
           <span className="activities-page-label">TEACHER PORTAL</span>
+
           <h1>Activities & Assessments</h1>
+
           <p>
             Create and manage learning activities, quizzes, and assessments.
           </p>
@@ -147,18 +479,39 @@ function ActivitiesManagement() {
 
         <button
           className="activities-primary-btn"
-          onClick={() =>
-            alert("Create Activity feature will be available soon.")
-          }
+          onClick={() => {
+            setError("");
+            setSuccess("");
+            setShowCreateModal(true);
+          }}
         >
           <span>+</span> Create Activity
         </button>
       </div>
 
+      {/* NOTIFICATIONS */}
+
+      {error && (
+        <div style={notificationStyle.error}>
+          {error}
+          <button onClick={() => setError("")}>×</button>
+        </div>
+      )}
+
+      {success && (
+        <div style={notificationStyle.success}>
+          {success}
+          <button onClick={() => setSuccess("")}>×</button>
+        </div>
+      )}
+
       {/* STATISTICS */}
+
       <div className="activities-stats-grid">
+
         <div className="activities-stat-card">
           <div className="activities-stat-icon blue">▤</div>
+
           <div>
             <p>Total Activities</p>
             <h2>{activities.length}</h2>
@@ -168,6 +521,7 @@ function ActivitiesManagement() {
 
         <div className="activities-stat-card">
           <div className="activities-stat-icon teal">✓</div>
+
           <div>
             <p>Published</p>
             <h2>{publishedCount}</h2>
@@ -177,6 +531,7 @@ function ActivitiesManagement() {
 
         <div className="activities-stat-card">
           <div className="activities-stat-icon orange">◷</div>
+
           <div>
             <p>Drafts</p>
             <h2>{draftCount}</h2>
@@ -186,20 +541,27 @@ function ActivitiesManagement() {
 
         <div className="activities-stat-card">
           <div className="activities-stat-icon purple">▣</div>
+
           <div>
             <p>Total Submissions</p>
             <h2>{totalSubmissions}</h2>
             <span>Student responses</span>
           </div>
         </div>
+
       </div>
 
       {/* ACTIVITY LIST */}
+
       <div className="activities-list-card">
+
         <div className="activities-list-heading">
           <div>
             <h2>Activity Library</h2>
-            <p>View and manage your learning activities and assessments.</p>
+
+            <p>
+              View and manage your learning activities and assessments.
+            </p>
           </div>
 
           <span className="activities-result-count">
@@ -208,12 +570,15 @@ function ActivitiesManagement() {
         </div>
 
         {/* SEARCH AND FILTERS */}
+
         <div className="activities-filter-toolbar">
+
           <div className="activities-search-box">
             <span>⌕</span>
+
             <input
               type="text"
-              placeholder="Search by activity title, ID, or subject..."
+              placeholder="Search by activity title, ID, or description..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -234,11 +599,11 @@ function ActivitiesManagement() {
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
           >
-            <option>All Types</option>
-            <option>Quiz</option>
-            <option>Practice</option>
-            <option>Assignment</option>
-            <option>Assessment</option>
+            <option value="All Types">All Types</option>
+            <option value="reading">Reading</option>
+            <option value="grammar">Grammar</option>
+            <option value="writing">Writing</option>
+            <option value="summarization">Summarization</option>
           </select>
 
           <select
@@ -246,19 +611,23 @@ function ActivitiesManagement() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option>All Status</option>
-            <option>Published</option>
-            <option>Draft</option>
+            <option value="published">published</option>
+            <option value="draft">draft</option>
           </select>
+
         </div>
 
         {/* ACTIVITY TABLE */}
+
         <div className="activities-table-wrapper">
+
           <table className="activities-table">
+
             <thead>
               <tr>
                 <th>ACTIVITY</th>
                 <th>TYPE</th>
-                <th>GRADE</th>
+                <th>GRADE / CLASS</th>
                 <th>DUE DATE</th>
                 <th>SUBMISSIONS</th>
                 <th>STATUS</th>
@@ -267,39 +636,43 @@ function ActivitiesManagement() {
             </thead>
 
             <tbody>
+
               {filteredActivities.length > 0 ? (
                 filteredActivities.map((activity) => (
                   <tr key={activity.id}>
+
                     <td>
                       <div className="activity-name-cell">
                         <div className="activity-icon">Aa</div>
+
                         <div>
                           <strong>{activity.title}</strong>
-                          <span>{activity.id} · {activity.subject}</span>
+
+                          <span>{activity.id}</span>
                         </div>
                       </div>
                     </td>
 
                     <td>
                       <span className="activity-type">
-                        {activity.type}
+                        {getActivityTypeLabel(activity.activityType)}
                       </span>
                     </td>
 
-                    <td>{activity.grade}</td>
+                    <td>{getGradeLabel(activity.classId)}</td>
 
-                    <td>{activity.dueDate}</td>
+                    <td>{formatDate(activity.dueDate)}</td>
 
                     <td>
                       <span className="activity-submission-count">
-                        {activity.submissions}
+                        {activity.submissions || 0}
                       </span>
                     </td>
 
                     <td>
                       <span
                         className={`activity-status ${
-                          activity.status === "Published"
+                          activity.status === "published"
                             ? "published"
                             : "draft"
                         }`}
@@ -311,11 +684,12 @@ function ActivitiesManagement() {
                     <td>
                       <button
                         className="activity-view-btn"
-                        onClick={() => setSelectedActivity(activity)}
+                        onClick={() => handleViewActivity(activity)}
                       >
                         View Details
                       </button>
                     </td>
+
                   </tr>
                 ))
               ) : (
@@ -325,86 +699,639 @@ function ActivitiesManagement() {
                   </td>
                 </tr>
               )}
+
             </tbody>
           </table>
+
         </div>
       </div>
 
-      {/* ACTIVITY DETAILS MODAL */}
-      {selectedActivity && (
+      {/* CREATE ACTIVITY MODAL */}
+
+      {showCreateModal && (
         <div
           className="activity-modal-overlay"
-          onClick={() => setSelectedActivity(null)}
+          onClick={() => !saving && setShowCreateModal(false)}
         >
           <div
             className="activity-details-modal"
             onClick={(e) => e.stopPropagation()}
           >
+
             <div className="activity-modal-header">
               <div>
-                <span>ACTIVITY DETAILS</span>
+                <span>NEW LEARNING ACTIVITY</span>
+                <h2>Create Activity</h2>
+              </div>
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setShowCreateModal(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => handleCreateActivity(e, "published")}
+            >
+
+              <div className="activity-modal-content">
+
+                <label style={labelStyle}>Activity Title *</label>
+
+                <input
+                  style={inputStyle}
+                  name="title"
+                  value={form.title}
+                  onChange={handleFormChange}
+                  placeholder="Enter activity title"
+                  required
+                />
+
+                <label style={labelStyle}>Class *</label>
+
+                <select
+                  style={inputStyle}
+                  name="classId"
+                  value={form.classId}
+                  onChange={handleFormChange}
+                  required
+                >
+                  <option value="">Select class</option>
+
+                  {classes.map((classItem) => (
+                    <option key={classItem.id} value={classItem.id}>
+                      {classItem.className} - {classItem.gradeLevel} {classItem.section}
+                    </option>
+                  ))}
+                </select>
+
+                <label style={labelStyle}>Activity Type *</label>
+
+                <select
+                  style={inputStyle}
+                  name="activityType"
+                  value={form.activityType}
+                  onChange={handleFormChange}
+                  required
+                >
+                  <option value="reading">Reading</option>
+                  <option value="grammar">Grammar</option>
+                  <option value="writing">Writing</option>
+                  <option value="summarization">Summarization</option>
+                </select>
+
+                <label style={labelStyle}>Description *</label>
+
+                <textarea
+                  style={textareaStyle}
+                  name="description"
+                  value={form.description}
+                  onChange={handleFormChange}
+                  placeholder="Describe the learning activity"
+                  rows="3"
+                  required
+                />
+
+                <label style={labelStyle}>Student Instructions *</label>
+
+                <textarea
+                  style={textareaStyle}
+                  name="instructions"
+                  value={form.instructions}
+                  onChange={handleFormChange}
+                  placeholder="Write instructions for students"
+                  rows="4"
+                  required
+                />
+
+                <label style={labelStyle}>Total Points *</label>
+
+                <input
+                  style={inputStyle}
+                  type="number"
+                  name="totalPoints"
+                  value={form.totalPoints}
+                  onChange={handleFormChange}
+                  min="1"
+                  max="1000"
+                  required
+                />
+
+                <label style={labelStyle}>Due Date</label>
+
+                <input
+                  style={inputStyle}
+                  type="date"
+                  name="dueDate"
+                  value={form.dueDate}
+                  onChange={handleFormChange}
+                />
+
+              </div>
+
+              <div style={modalActionsStyle}>
+
+                <button
+                  type="button"
+                  style={secondaryButtonStyle}
+                  disabled={saving}
+                  onClick={() =>
+                    handleCreateActivity(
+                      { preventDefault: () => {} },
+                      "draft"
+                    )
+                  }
+                >
+                  Save as Draft
+                </button>
+
+                <button
+                  type="submit"
+                  style={primaryButtonStyle}
+                  disabled={saving || classes.length === 0}
+                >
+                  {saving ? "Saving..." : "Publish Activity"}
+                </button>
+
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVITY DETAILS AND SUBMISSIONS MODAL */}
+
+      {selectedActivity && (
+        <div
+          className="activity-modal-overlay"
+          onClick={() => {
+            if (!grading) {
+              setSelectedActivity(null);
+              setSelectedSubmission(null);
+            }
+          }}
+        >
+          <div
+            className="activity-details-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+
+            <div className="activity-modal-header">
+              <div>
+                <span>ACTIVITY DETAILS & SUBMISSIONS</span>
                 <h2>{selectedActivity.title}</h2>
               </div>
 
-              <button onClick={() => setSelectedActivity(null)}>×</button>
+              <button
+                disabled={grading}
+                onClick={() => {
+                  setSelectedActivity(null);
+                  setSelectedSubmission(null);
+                }}
+              >
+                ×
+              </button>
             </div>
 
             <div className="activity-modal-meta">
+
               <span>{selectedActivity.id}</span>
-              <span>{selectedActivity.grade}</span>
-              <span>{selectedActivity.subject}</span>
-              <span>{selectedActivity.type}</span>
+
+              <span>{getGradeLabel(selectedActivity.classId)}</span>
+
+              <span>
+                {getActivityTypeLabel(selectedActivity.activityType)}
+              </span>
+
               <span
                 className={`activity-status ${
-                  selectedActivity.status === "Published"
+                  selectedActivity.status === "published"
                     ? "published"
                     : "draft"
                 }`}
               >
                 {selectedActivity.status}
               </span>
+
             </div>
 
             <div className="activity-modal-content">
-              <h3>Description</h3>
+
+              {/* ACTIVITY INFORMATION */}
+
+              <h3>Activity Information</h3>
+
               <p>{selectedActivity.description}</p>
 
               <h3>Student Instructions</h3>
+
               <p>{selectedActivity.instructions}</p>
 
               <div className="activity-information-grid">
+
                 <div>
                   <span>Due Date</span>
-                  <strong>{selectedActivity.dueDate}</strong>
+                  <strong>{formatDate(selectedActivity.dueDate)}</strong>
                 </div>
 
                 <div>
-                  <span>Total Items</span>
-                  <strong>{selectedActivity.totalItems}</strong>
+                  <span>Total Points</span>
+                  <strong>{selectedActivity.totalPoints}</strong>
                 </div>
 
                 <div>
                   <span>Submissions</span>
-                  <strong>{selectedActivity.submissions}</strong>
+                  <strong>{submissions.length}</strong>
                 </div>
 
                 <div>
-                  <span>Subject Area</span>
-                  <strong>{selectedActivity.subject}</strong>
+                  <span>Class</span>
+                  <strong>{getGradeLabel(selectedActivity.classId)}</strong>
                 </div>
+
               </div>
+
+              {/* SUBMISSION SUMMARY */}
+
+              <div className="teacher-submission-summary">
+
+                <div>
+                  <span>Total Submitted</span>
+                  <strong>{submissions.length}</strong>
+                </div>
+
+                <div>
+                  <span>Needs Grading</span>
+                  <strong>{pendingCount}</strong>
+                </div>
+
+                <div>
+                  <span>Graded</span>
+                  <strong>{gradedCount}</strong>
+                </div>
+
+              </div>
+
+              {/* STUDENT SUBMISSIONS */}
+
+              <div className="teacher-submissions-section">
+
+                <div className="teacher-submissions-heading">
+                  <div>
+                    <h3>Student Submissions</h3>
+                    <p>Review student answers and provide grades.</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="teacher-refresh-submissions"
+                    disabled={submissionsLoading}
+                    onClick={() => loadActivitySubmissions(selectedActivity)}
+                  >
+                    {submissionsLoading ? "Refreshing..." : "Refresh"}
+                  </button>
+                </div>
+
+                {submissionsLoading ? (
+                  <div className="teacher-submissions-empty">
+                    Loading student submissions...
+                  </div>
+                ) : submissions.length === 0 ? (
+                  <div className="teacher-submissions-empty">
+                    <strong>No submissions yet.</strong>
+                    <span>
+                      Student submissions for this activity will appear here.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="teacher-submissions-list">
+
+                    {submissions.map((submission) => (
+                      <div
+                        key={submission.id}
+                        className={`teacher-submission-item ${
+                          selectedSubmission?.id === submission.id
+                            ? "selected"
+                            : ""
+                        }`}
+                      >
+
+                        <div className="teacher-submission-student">
+                          <div className="teacher-student-avatar">
+                            {getStudentName(submission)
+                              .charAt(0)
+                              .toUpperCase()}
+                          </div>
+
+                          <div>
+                            <strong>{getStudentName(submission)}</strong>
+
+                            <span>
+                              Submitted: {formatSubmissionDate(submission.submittedAt)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="teacher-submission-item-right">
+
+                          <span
+                            className={`teacher-submission-status ${
+                              submission.status === "graded"
+                                ? "graded"
+                                : "pending"
+                            }`}
+                          >
+                            {submission.status === "graded"
+                              ? "Graded"
+                              : "Submitted"}
+                          </span>
+
+                          {submission.status === "graded" && (
+                            <strong className="teacher-submission-score">
+                              {submission.score}/{selectedActivity.totalPoints}
+                            </strong>
+                          )}
+
+                          <button
+                            type="button"
+                            className="teacher-review-submission-btn"
+                            onClick={() => handleSelectSubmission(submission)}
+                          >
+                            {submission.status === "graded"
+                              ? "View Grade"
+                              : "Review"}
+                          </button>
+
+                        </div>
+
+                      </div>
+                    ))}
+
+                  </div>
+                )}
+
+              </div>
+
+              {/* SELECTED STUDENT ANSWER */}
+
+              {selectedSubmission && (
+                <div className="teacher-submission-review">
+
+                  <div className="teacher-submission-review-heading">
+                    <div>
+                      <span>STUDENT RESPONSE</span>
+                      <h3>{getStudentName(selectedSubmission)}</h3>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSubmission(null)}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <div className="teacher-submission-answer">
+
+                    <div>
+                      <span>Submission Date</span>
+                      <strong>
+                        {formatSubmissionDate(selectedSubmission.submittedAt)}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>Submission Status</span>
+                      <strong>
+                        {selectedSubmission.status === "graded"
+                          ? "Graded"
+                          : "Awaiting Grade"}
+                      </strong>
+                    </div>
+
+                  </div>
+
+                  <h4>Student Answer</h4>
+
+                  <div className="teacher-student-answer-content">
+                    {selectedSubmission.answerText || "No written answer provided."}
+                  </div>
+
+                  {selectedSubmission.fileUrl && (
+                    <div className="teacher-submission-file">
+                      <span>Attached File</span>
+
+                      <a
+                        href={selectedSubmission.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {selectedSubmission.fileName || "View submitted file"}
+                      </a>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleGradeSubmission}>
+
+                    <div className="teacher-grading-heading">
+                      <div>
+                        <h4>
+                          {selectedSubmission.status === "graded"
+                            ? "Grade & Feedback"
+                            : "Evaluate Submission"}
+                        </h4>
+
+                        <p>
+                          Maximum score: {selectedActivity.totalPoints} points
+                        </p>
+                      </div>
+
+                      {selectedSubmission.status === "graded" && (
+                        <span className="teacher-already-graded">
+                          Already Graded
+                        </span>
+                      )}
+                    </div>
+
+                    <label style={labelStyle}>
+                      Student Score *
+                    </label>
+
+                    <div className="teacher-score-input-wrapper">
+                      <input
+                        style={inputStyle}
+                        type="number"
+                        min="0"
+                        max={selectedActivity.totalPoints}
+                        step="any"
+                        value={gradeScore}
+                        disabled={selectedSubmission.status === "graded" || grading}
+                        onChange={(e) => setGradeScore(e.target.value)}
+                        placeholder="Enter score"
+                        required
+                      />
+
+                      <span>
+                        / {selectedActivity.totalPoints} points
+                      </span>
+                    </div>
+
+                    <label style={labelStyle}>
+                      Teacher Feedback
+                    </label>
+
+                    <textarea
+                      style={textareaStyle}
+                      rows="4"
+                      value={gradeFeedback}
+                      disabled={selectedSubmission.status === "graded" || grading}
+                      onChange={(e) => setGradeFeedback(e.target.value)}
+                      placeholder="Write comments, corrections, or suggestions for the student..."
+                    />
+
+                    {selectedSubmission.status === "graded" && (
+                      <div className="teacher-graded-information">
+                        <span>Graded on</span>
+                        <strong>
+                          {formatSubmissionDate(selectedSubmission.gradedAt)}
+                        </strong>
+                      </div>
+                    )}
+
+                    {selectedSubmission.status !== "graded" && (
+                      <div className="teacher-grade-actions">
+
+                        <button
+                          type="button"
+                          className="teacher-cancel-grade-btn"
+                          onClick={() => setSelectedSubmission(null)}
+                          disabled={grading}
+                        >
+                          Cancel
+                        </button>
+
+                        <button
+                          type="submit"
+                          className="teacher-submit-grade-btn"
+                          disabled={grading || gradeScore === ""}
+                        >
+                          {grading ? "Saving Grade..." : "Save Grade"}
+                        </button>
+
+                      </div>
+                    )}
+
+                  </form>
+                </div>
+              )}
+
             </div>
 
             <div className="activity-modal-footer">
-              <button onClick={() => setSelectedActivity(null)}>
+              <button
+                onClick={() => {
+                  setSelectedActivity(null);
+                  setSelectedSubmission(null);
+                }}
+              >
                 Close
               </button>
             </div>
+
           </div>
         </div>
       )}
+
     </div>
   );
 }
+
+// =====================================
+// INLINE STYLES
+// =====================================
+
+const notificationStyle = {
+  error: {
+    display: "flex",
+    justifyContent: "space-between",
+    padding: "12px 15px",
+    marginBottom: "18px",
+    borderRadius: "8px",
+    background: "#fff0f0",
+    color: "#b42318",
+    fontSize: "12px"
+  },
+  success: {
+    display: "flex",
+    justifyContent: "space-between",
+    padding: "12px 15px",
+    marginBottom: "18px",
+    borderRadius: "8px",
+    background: "#eaf4f2",
+    color: "#2a817d",
+    fontSize: "12px"
+  }
+};
+
+const labelStyle = {
+  display: "block",
+  margin: "15px 0 7px",
+  color: "#34465a",
+  fontSize: "12px",
+  fontWeight: 600
+};
+
+const inputStyle = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "11px 12px",
+  border: "1px solid #dce3ea",
+  borderRadius: "7px",
+  outline: "none",
+  fontFamily: "Inter, sans-serif",
+  fontSize: "12px",
+  color: "#34465a"
+};
+
+const textareaStyle = {
+  ...inputStyle,
+  resize: "vertical",
+  lineHeight: 1.6
+};
+
+const modalActionsStyle = {
+  display: "flex",
+  justifyContent: "flex-end",
+  flexWrap: "wrap",
+  gap: "10px",
+  paddingTop: "17px",
+  borderTop: "1px solid #edf0f3"
+};
+
+const primaryButtonStyle = {
+  padding: "10px 16px",
+  border: "none",
+  borderRadius: "7px",
+  background: "#17365d",
+  color: "#fff",
+  fontSize: "11px",
+  fontWeight: 600,
+  cursor: "pointer"
+};
+
+const secondaryButtonStyle = {
+  padding: "10px 16px",
+  border: "1px solid #dce5ed",
+  borderRadius: "7px",
+  background: "#fff",
+  color: "#245a81",
+  fontSize: "11px",
+  fontWeight: 600,
+  cursor: "pointer"
+};
 
 export default ActivitiesManagement;

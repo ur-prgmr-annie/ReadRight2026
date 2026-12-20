@@ -7,9 +7,29 @@ import {
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 
 function TeacherTopbar() {
   const navigate = useNavigate();
+  const { userProfile, currentUser, loading } = useAuth();
+
+  const teacherName = userProfile
+    ? `${userProfile.firstName || ""} ${userProfile.lastName || ""}`.trim()
+    : "";
+
+  const displayName = loading
+    ? "Loading..."
+    : teacherName || currentUser?.displayName || "Teacher";
+
+  const initials = teacherName
+    ? teacherName
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((name) => name.charAt(0))
+        .join("")
+        .substring(0, 2)
+        .toUpperCase()
+    : "T";
 
   return (
     <header className="teacher-topbar">
@@ -47,11 +67,13 @@ function TeacherTopbar() {
           className="teacher-profile-button"
           onClick={() => navigate("/teacher/profile")}
         >
-          <div className="teacher-avatar">TC</div>
+          <div className="teacher-avatar">
+            {initials}
+          </div>
 
           <div className="teacher-profile-info">
-            <strong>Teacher Clara</strong>
-            <span>English Teacher</span>
+            <strong>{displayName}</strong>
+            <span>{userProfile?.position || "Teacher"}</span>
           </div>
 
           <ChevronDown size={16} />

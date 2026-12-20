@@ -1,5 +1,8 @@
 
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "../../context/AuthContext";
+
+import { getTeacherStudents } from "../../firebase/classService";
 
 import {
   Search,
@@ -9,122 +12,193 @@ import {
   Eye,
   Mail,
   Filter,
-  ChevronDown,
   Download,
-  Plus
+  RefreshCw,
+  X
 } from "lucide-react";
 
 import "./StudentManagement.css";
 
-const initialStudents = [
-  {
-    id: "RR-001",
-    name: "Maria Santos",
-    email: "maria.santos@email.com",
-    grade: "Grade 7",
-    section: "Section A",
-    status: "Active",
-    progress: 85
-  },
-  {
-    id: "RR-002",
-    name: "John Reyes",
-    email: "john.reyes@email.com",
-    grade: "Grade 8",
-    section: "Section B",
-    status: "Active",
-    progress: 72
-  },
-  {
-    id: "RR-003",
-    name: "Angela Cruz",
-    email: "angela.cruz@email.com",
-    grade: "Grade 9",
-    section: "Section A",
-    status: "Active",
-    progress: 94
-  },
-  {
-    id: "RR-004",
-    name: "Mark Garcia",
-    email: "mark.garcia@email.com",
-    grade: "Grade 10",
-    section: "Section C",
-    status: "Inactive",
-    progress: 45
-  },
-  {
-    id: "RR-005",
-    name: "Sofia Mendoza",
-    email: "sofia.mendoza@email.com",
-    grade: "Grade 7",
-    section: "Section B",
-    status: "Active",
-    progress: 91
-  },
-  {
-    id: "RR-006",
-    name: "Daniel Flores",
-    email: "daniel.flores@email.com",
-    grade: "Grade 8",
-    section: "Section A",
-    status: "Active",
-    progress: 68
-  },
-  {
-    id: "RR-007",
-    name: "Isabella Torres",
-    email: "isabella.torres@email.com",
-    grade: "Grade 9",
-    section: "Section B",
-    status: "Active",
-    progress: 88
-  },
-  {
-    id: "RR-008",
-    name: "Gabriel Ramos",
-    email: "gabriel.ramos@email.com",
-    grade: "Grade 10",
-    section: "Section A",
-    status: "Inactive",
-    progress: 39
-  }
-];
-
 function StudentManagement() {
-  const [students] = useState(initialStudents);
+  const { currentUser } = useAuth();
+
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [gradeFilter, setGradeFilter] = useState("All Grades");
   const [statusFilter, setStatusFilter] = useState("All Status");
   const [selectedStudent, setSelectedStudent] = useState(null);
 
-  const filteredStudents = students.filter((student) => {
-    const matchesSearch =
-      student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      student.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      student.email.toLowerCase().includes(searchTerm.toLowerCase());
+  // =====================================
+  // LOAD TEACHER STUDENTS
+  // =====================================
 
-    const matchesGrade =
-      gradeFilter === "All Grades" || student.grade === gradeFilter;
+  const loadStudents = useCallback(async (isRefresh = false) => {
+    if (!currentUser?.uid) {
+      setStudents([]);
+      setLoading(false);
+      return;
+    }
 
-    const matchesStatus =
-      statusFilter === "All Status" || student.status === statusFilter;
+    try {
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
 
-    return matchesSearch && matchesGrade && matchesStatus;
-  });
+      setError("");
+
+      const result = await getTeacherStudents(currentUser.uid);
+
+      setStudents(result);
+
+    } catch (err) {
+      console.error("Error loading students:", err);
+      setError(err.message || "Unable to load students.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [currentUser?.uid]);
+
+  useEffect(() => {
+    loadStudents();
+  }, [loadStudents]);
+
+  // =====================================
+  // FILTER STUDENTS
+  // =====================================
+
+  const filteredStudents = useMemo(() => {
+    return students.filter((student) => {
+      const fullName = student.fullName || "";
+      const email = student.email || "";
+      const studentId = student.studentId || "";
+
+      const matchesSearch =
+        fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        studentId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        email.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const grade = student.gradeLevel || "";
+
+      const matchesGrade =
+        gradeFilter === "All Grades" ||
+        grade === gradeFilter;
+
+      const status = student.studentStatus || "unknown";
+
+      const matchesStatus =
+        statusFilter === "All Status" ||
+        status.toLowerCase() === statusFilter.toLowerCase();
+
+      return matchesSearch && matchesGrade && matchesStatus;
+    });
+  }, [students, searchTerm, gradeFilter, statusFilter]);
+
+  // =====================================
+  // STATISTICS
+  // =====================================
 
   const activeCount = students.filter(
-    (student) => student.status === "Active"
+    (student) =>
+      student.studentStatus?.toLowerCase() === "active"
   ).length;
 
   const inactiveCount = students.filter(
-    (student) => student.status === "Inactive"
+    (student) =>
+      student.studentStatus?.toLowerCase() !== "active"
   ).length;
 
-  const averageProgress = Math.round(
-    students.reduce((total, student) => total + student.progress, 0) /
-      students.length
-  );
+  const totalStudents = students.length;
+
+  // =====================================
+  // EXPORT STUDENTS
+  // =====================================
+
+  const handleExport = () => {
+    if (filteredStudents.length === 0) {
+      setError("There are no student records to export.");
+      return;
+    }
+
+    const headers = [
+      "Student ID",
+      "Full Name",
+      "Email",
+      "Grade Level",
+      "Section",
+      "Account Status",
+      "Classes"
+    ];
+
+    const rows = filteredStudents.map((student) => [
+      student.studentId,
+      student.fullName,
+      student.email,
+      student.gradeLevel,
+      student.section,
+      student.studentStatus,
+      student.classes.map((item) => item.className).join("; ")
+    ]);
+
+    const csvContent = [
+      headers,
+      ...rows
+    ]
+      .map((row) =>
+        row.map((value) =>
+          `"${String(value ?? "").replace(/"/g, '""')}"`
+        ).join(",")
+      )
+      .join("\n");
+
+    const blob = new Blob(
+      ["\uFEFF" + csvContent],
+      { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "ReadRight-Student-Management.csv";
+    link.click();
+
+    URL.revokeObjectURL(url);
+  };
+
+  // =====================================
+  // STUDENT INITIALS
+  // =====================================
+
+  const getInitials = (name) => {
+    return (name || "Student")
+      .split(" ")
+      .filter(Boolean)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
+  };
+
+  // =====================================
+  // LOADING STATE
+  // =====================================
+
+  if (loading) {
+    return (
+      <div className="student-management-page">
+        <div className="sm-loading-state">
+          <RefreshCw size={24} className="refresh-spinning" />
+          <p>Loading student records...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="student-management-page">
@@ -134,27 +208,43 @@ function StudentManagement() {
         <div>
           <span className="sm-eyebrow">TEACHER PORTAL</span>
           <h1>Student Management</h1>
-          <p>View and monitor your students' information and learning progress.</p>
+          <p>
+            View and monitor students enrolled in your classes.
+          </p>
         </div>
 
         <div className="sm-header-actions">
           <button
             className="sm-secondary-button"
-            onClick={() => alert("Export feature will be connected later.")}
+            onClick={handleExport}
           >
             <Download size={17} />
             Export
           </button>
 
           <button
-            className="sm-primary-button"
-            onClick={() => alert("Student registration will be connected later.")}
+            className="sm-secondary-button"
+            onClick={() => loadStudents(true)}
+            disabled={refreshing}
           >
-            <Plus size={17} />
-            Add Student
+            <RefreshCw
+              size={17}
+              className={refreshing ? "refresh-spinning" : ""}
+            />
+            {refreshing ? "Refreshing..." : "Refresh"}
           </button>
         </div>
       </div>
+
+      {/* ERROR MESSAGE */}
+      {error && (
+        <div className="sm-error-message">
+          <span>{error}</span>
+          <button onClick={() => setError("")}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
 
       {/* STATISTICS */}
       <div className="sm-stats-grid">
@@ -165,8 +255,8 @@ function StudentManagement() {
           </div>
           <div>
             <span>Total Students</span>
-            <h2>{students.length}</h2>
-            <small>Registered students</small>
+            <h2>{totalStudents}</h2>
+            <small>Unique enrolled students</small>
           </div>
         </div>
 
@@ -177,7 +267,7 @@ function StudentManagement() {
           <div>
             <span>Active Students</span>
             <h2>{activeCount}</h2>
-            <small>Currently active</small>
+            <small>Active accounts</small>
           </div>
         </div>
 
@@ -188,7 +278,7 @@ function StudentManagement() {
           <div>
             <span>Inactive Students</span>
             <h2>{inactiveCount}</h2>
-            <small>Currently inactive</small>
+            <small>Non-active accounts</small>
           </div>
         </div>
 
@@ -197,9 +287,15 @@ function StudentManagement() {
             <Users size={22} />
           </div>
           <div>
-            <span>Average Progress</span>
-            <h2>{averageProgress}%</h2>
-            <small>Overall learning progress</small>
+            <span>Total Classes</span>
+            <h2>
+              {new Set(
+                students.flatMap((student) =>
+                  student.classes.map((item) => item.classId)
+                )
+              ).size}
+            </h2>
+            <small>Your classes with enrolled students</small>
           </div>
         </div>
 
@@ -211,7 +307,7 @@ function StudentManagement() {
         <div className="sm-table-heading">
           <div>
             <h2>Registered Students</h2>
-            <p>Manage and monitor student records.</p>
+            <p>Manage and monitor your enrolled students.</p>
           </div>
 
           <span className="sm-record-count">
@@ -266,7 +362,7 @@ function StudentManagement() {
                 <th>STUDENT</th>
                 <th>STUDENT ID</th>
                 <th>GRADE & SECTION</th>
-                <th>LEARNING PROGRESS</th>
+                <th>ENROLLED CLASSES</th>
                 <th>STATUS</th>
                 <th>ACTION</th>
               </tr>
@@ -274,54 +370,49 @@ function StudentManagement() {
 
             <tbody>
               {filteredStudents.map((student) => (
-                <tr key={student.id}>
+                <tr key={student.studentId}>
                   <td>
                     <div className="sm-student-info">
                       <div className="sm-student-avatar">
-                        {student.name
-                          .split(" ")
-                          .map((part) => part[0])
-                          .slice(0, 2)
-                          .join("")}
+                        {getInitials(student.fullName)}
                       </div>
 
                       <div>
-                        <strong>{student.name}</strong>
-                        <small>{student.email}</small>
+                        <strong>{student.fullName}</strong>
+                        <small>{student.email || "No email available"}</small>
                       </div>
                     </div>
                   </td>
 
-                  <td>{student.id}</td>
+                  <td>{student.studentId}</td>
 
                   <td>
                     <div className="sm-grade-info">
-                      <strong>{student.grade}</strong>
-                      <small>{student.section}</small>
+                      <strong>{student.gradeLevel || "Not specified"}</strong>
+                      <small>{student.section || "No section"}</small>
                     </div>
                   </td>
 
                   <td>
-                    <div className="sm-progress-info">
-                      <div>
-                        <div className="sm-progress-track">
-                          <div
-                            className="sm-progress-fill"
-                            style={{ width: `${student.progress}%` }}
-                          />
-                        </div>
-                        <span>{student.progress}%</span>
-                      </div>
+                    <div className="sm-grade-info">
+                      <strong>{student.classes.length}</strong>
+                      <small>
+                        {student.classes.length === 1
+                          ? "Class"
+                          : "Classes"}
+                      </small>
                     </div>
                   </td>
 
                   <td>
                     <span
                       className={`sm-status ${
-                        student.status === "Active" ? "active" : "inactive"
+                        student.studentStatus?.toLowerCase() === "active"
+                          ? "active"
+                          : "inactive"
                       }`}
                     >
-                      {student.status}
+                      {student.studentStatus || "Unknown"}
                     </span>
                   </td>
 
@@ -340,7 +431,9 @@ function StudentManagement() {
               {filteredStudents.length === 0 && (
                 <tr>
                   <td colSpan="6" className="sm-empty-state">
-                    No students found. Try changing your search or filters.
+                    {students.length === 0
+                      ? "No students are currently enrolled in your classes."
+                      : "No students found. Try changing your search or filters."}
                   </td>
                 </tr>
               )}
@@ -368,48 +461,73 @@ function StudentManagement() {
             </button>
 
             <div className="sm-modal-avatar">
-              {selectedStudent.name
-                .split(" ")
-                .map((part) => part[0])
-                .slice(0, 2)
-                .join("")}
+              {getInitials(selectedStudent.fullName)}
             </div>
 
-            <h2>{selectedStudent.name}</h2>
-            <p className="sm-modal-email">{selectedStudent.email}</p>
+            <h2>{selectedStudent.fullName}</h2>
+            <p className="sm-modal-email">
+              {selectedStudent.email || "No email available"}
+            </p>
 
             <div className="sm-detail-list">
               <div>
                 <span>Student ID</span>
-                <strong>{selectedStudent.id}</strong>
+                <strong>{selectedStudent.studentId}</strong>
               </div>
+
               <div>
                 <span>Grade Level</span>
-                <strong>{selectedStudent.grade}</strong>
+                <strong>{selectedStudent.gradeLevel || "Not specified"}</strong>
               </div>
+
               <div>
                 <span>Section</span>
-                <strong>{selectedStudent.section}</strong>
+                <strong>{selectedStudent.section || "Not specified"}</strong>
               </div>
+
               <div>
                 <span>Account Status</span>
-                <strong>{selectedStudent.status}</strong>
+                <strong>{selectedStudent.studentStatus || "Unknown"}</strong>
               </div>
+
               <div>
-                <span>Learning Progress</span>
-                <strong>{selectedStudent.progress}%</strong>
+                <span>Enrollment Method</span>
+                <strong>{selectedStudent.enrollmentMethod}</strong>
+              </div>
+
+              <div>
+                <span>Enrolled Classes</span>
+                <strong>{selectedStudent.classes.length}</strong>
               </div>
             </div>
 
-            <button
-              className="sm-primary-button sm-modal-button"
-              onClick={() => {
-                window.location.href = `mailto:${selectedStudent.email}`;
-              }}
-            >
-              <Mail size={16} />
-              Contact Student
-            </button>
+            <div className="sm-student-classes">
+              <h3>Enrolled Classes</h3>
+
+              {selectedStudent.classes.map((classItem) => (
+                <div
+                  className="sm-student-class-item"
+                  key={classItem.classId}
+                >
+                  <strong>{classItem.className}</strong>
+                  <small>
+                    {classItem.gradeLevel} - {classItem.section}
+                  </small>
+                </div>
+              ))}
+            </div>
+
+            {selectedStudent.email && (
+              <button
+                className="sm-primary-button sm-modal-button"
+                onClick={() => {
+                  window.location.href = `mailto:${selectedStudent.email}`;
+                }}
+              >
+                <Mail size={16} />
+                Contact Student
+              </button>
+            )}
           </div>
         </div>
       )}

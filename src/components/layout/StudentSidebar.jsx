@@ -9,10 +9,10 @@ import {
   Bookmark,
   Trophy,
   Settings,
-  LogOut,
   ClipboardList,
   Bell,
-  UserRound
+  UserRound,
+  Users
 } from "lucide-react";
 
 import { NavLink } from "react-router-dom";
@@ -20,6 +20,8 @@ import LogoutButton from "../LogoutButton";
 
 const menuItems = [
   { name: "Dashboard", icon: LayoutDashboard, path: "/student/dashboard" },
+  { name: "My Classes", icon: Users, path: "/student/classes" },
+  { name: "Activities", icon: ClipboardList, path: "/student/activities" },
   { name: "Reading Library", icon: BookOpen, path: "/student/reading-library" },
   { name: "Grammar Lessons", icon: GraduationCap, path: "/student/grammar-lessons" },
   { name: "Grammar Practice", icon: ClipboardList, path: "/student/grammar-practice" },

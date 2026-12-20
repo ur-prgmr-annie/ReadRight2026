@@ -635,3 +635,552 @@
   }
 }
 
+/* =====================================
+   TEACHER SUBMISSION MANAGEMENT
+===================================== */
+
+.teacher-submission-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 22px 0;
+}
+
+.teacher-submission-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px;
+  background: #f5f7fa;
+  border: 1px solid #e8edf2;
+  border-radius: 9px;
+}
+
+.teacher-submission-summary span {
+  color: #718096;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.teacher-submission-summary strong {
+  color: #17365d;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* =====================================
+   SUBMISSION SECTION
+===================================== */
+
+.teacher-submissions-section {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid #e8edf2;
+}
+
+.teacher-submissions-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 16px;
+}
+
+.teacher-submissions-heading h3 {
+  margin: 0 0 5px;
+  color: #17365d;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.teacher-submissions-heading p {
+  margin: 0;
+  color: #8995a4;
+  font-size: 11px;
+}
+
+.teacher-refresh-submissions {
+  padding: 8px 13px;
+  border: 1px solid #dce5ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #245a81;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.teacher-refresh-submissions:hover {
+  background: #f1f6fa;
+  border-color: #245a81;
+}
+
+.teacher-refresh-submissions:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   SUBMISSION EMPTY STATE
+===================================== */
+
+.teacher-submissions-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 120px;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1px dashed #dce5ed;
+  border-radius: 9px;
+  color: #8995a4;
+  font-size: 12px;
+  text-align: center;
+}
+
+.teacher-submissions-empty strong {
+  color: #34465a;
+  font-size: 13px;
+}
+
+/* =====================================
+   SUBMISSION LIST
+===================================== */
+
+.teacher-submissions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.teacher-submission-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #e8edf2;
+  border-radius: 9px;
+  transition: 0.2s ease;
+}
+
+.teacher-submission-item:hover {
+  border-color: #b9cbdc;
+  background: #fbfcfe;
+}
+
+.teacher-submission-item.selected {
+  border-color: #245a81;
+  background: #f3f7fb;
+}
+
+.teacher-submission-student {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.teacher-student-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #e8f0f7;
+  color: #245a81;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.teacher-submission-student > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.teacher-submission-student strong {
+  color: #34465a;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.teacher-submission-student span {
+  color: #8995a4;
+  font-size: 10px;
+}
+
+.teacher-submission-item-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.teacher-submission-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.teacher-submission-status.pending {
+  background: #fff5e8;
+  color: #c47719;
+}
+
+.teacher-submission-status.graded {
+  background: #e9f6f0;
+  color: #23845b;
+}
+
+.teacher-submission-score {
+  color: #245a81;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.teacher-review-submission-btn {
+  padding: 7px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #17365d;
+  color: #fff;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.teacher-review-submission-btn:hover {
+  background: #245a81;
+}
+
+/* =====================================
+   SUBMISSION REVIEW
+===================================== */
+
+.teacher-submission-review {
+  margin-top: 22px;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1px solid #e3eaf1;
+  border-radius: 10px;
+}
+
+.teacher-submission-review-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e5ebf1;
+}
+
+.teacher-submission-review-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.teacher-submission-review-heading span {
+  color: #8995a4;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.teacher-submission-review-heading h3 {
+  margin: 0;
+  color: #17365d;
+  font-size: 15px;
+}
+
+.teacher-submission-review-heading button {
+  width: 29px;
+  height: 29px;
+  border: 1px solid #dce5ed;
+  border-radius: 6px;
+  background: #fff;
+  color: #64748b;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+/* =====================================
+   SUBMISSION INFORMATION
+===================================== */
+
+.teacher-submission-answer {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.teacher-submission-answer > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.teacher-submission-answer span {
+  color: #8995a4;
+  font-size: 10px;
+}
+
+.teacher-submission-answer strong {
+  color: #34465a;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.teacher-submission-review h4 {
+  margin: 18px 0 9px;
+  color: #34465a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.teacher-student-answer-content {
+  min-height: 100px;
+  padding: 15px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #34465a;
+  font-size: 12px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.teacher-submission-file {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 13px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.teacher-submission-file span {
+  color: #8995a4;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.teacher-submission-file a {
+  color: #245a81;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.teacher-submission-file a:hover {
+  text-decoration: underline;
+}
+
+/* =====================================
+   GRADING FORM
+===================================== */
+
+.teacher-grading-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 23px;
+  padding-top: 18px;
+  border-top: 1px solid #e5ebf1;
+}
+
+.teacher-grading-heading h4 {
+  margin: 0 0 5px;
+  color: #17365d;
+  font-size: 13px;
+}
+
+.teacher-grading-heading p {
+  margin: 0;
+  color: #8995a4;
+  font-size: 10px;
+}
+
+.teacher-already-graded {
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #e9f6f0;
+  color: #23845b;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.teacher-score-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.teacher-score-input-wrapper input {
+  max-width: 150px;
+}
+
+.teacher-score-input-wrapper span {
+  color: #718096;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.teacher-submission-review input:disabled,
+.teacher-submission-review textarea:disabled {
+  background: #edf1f5;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.teacher-graded-information {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 15px;
+  padding: 12px;
+  background: #eaf4f2;
+  border-radius: 7px;
+}
+
+.teacher-graded-information span {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.teacher-graded-information strong {
+  color: #23845b;
+  font-size: 11px;
+}
+
+/* =====================================
+   GRADING ACTIONS
+===================================== */
+
+.teacher-grade-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 17px;
+}
+
+.teacher-cancel-grade-btn {
+  padding: 10px 15px;
+  border: 1px solid #dce5ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #64748b;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teacher-submit-grade-btn {
+  padding: 10px 17px;
+  border: none;
+  border-radius: 7px;
+  background: #17365d;
+  color: #fff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.teacher-submit-grade-btn:hover {
+  background: #245a81;
+}
+
+.teacher-submit-grade-btn:disabled,
+.teacher-cancel-grade-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 768px) {
+  .teacher-submission-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .teacher-submission-summary > div {
+    padding: 11px;
+  }
+
+  .teacher-submission-summary strong {
+    font-size: 18px;
+  }
+
+  .teacher-submission-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .teacher-submission-item-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .teacher-submission-review {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .teacher-submission-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-submission-answer {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-submissions-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .teacher-grading-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .teacher-grade-actions {
+    flex-direction: column-reverse;
+  }
+
+  .teacher-grade-actions button {
+    width: 100%;
+  }
+}
+
+

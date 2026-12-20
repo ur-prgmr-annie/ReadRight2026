@@ -17,6 +17,7 @@ import {
 
 import { NavLink } from "react-router-dom";
 import LogoutButton from "../LogoutButton";
+import { useAuth } from "../../context/AuthContext";
 
 const teacherMenuItems = [
   {
@@ -67,6 +68,26 @@ const teacherMenuItems = [
 ];
 
 function TeacherSidebar() {
+  const { userProfile, currentUser, loading } = useAuth();
+
+  const teacherName = userProfile
+    ? `${userProfile.firstName || ""} ${userProfile.lastName || ""}`.trim()
+    : "";
+
+  const displayName = loading
+    ? "Loading profile..."
+    : teacherName || currentUser?.displayName || "Teacher";
+
+  const initials = teacherName
+    ? teacherName
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((name) => name[0])
+        .join("")
+        .substring(0, 2)
+        .toUpperCase()
+    : "T";
+
   return (
     <aside className="teacher-sidebar">
 
@@ -79,6 +100,18 @@ function TeacherSidebar() {
         <div>
           <h2>ReadRight</h2>
           <span>TEACHER PORTAL</span>
+        </div>
+      </div>
+
+      {/* TEACHER ACCOUNT */}
+      <div className="teacher-sidebar-user">
+        <div className="teacher-sidebar-avatar">
+          {initials}
+        </div>
+
+        <div className="teacher-sidebar-user-info">
+          <strong>{displayName}</strong>
+          <span>Teacher</span>
         </div>
       </div>
 
@@ -136,7 +169,6 @@ function TeacherSidebar() {
           <span>Settings</span>
         </NavLink>
 
-        {/* FIREBASE LOGOUT */}
         <LogoutButton className="teacher-sidebar-link teacher-logout-link">
           Sign Out
         </LogoutButton>

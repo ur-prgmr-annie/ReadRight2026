@@ -1,157 +1,186 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Search,
-  Plus,
   GraduationCap,
   Users,
   UserCheck,
   UserX,
   Eye,
   Edit,
-  Trash2,
   X,
   Filter,
+  RefreshCw,
 } from "lucide-react";
+
+import {
+  getAdminStudents,
+  updateStudentProfile,
+  updateStudentStatus,
+} from "../../firebase/studentService";
+
 import "./StudentManagement.css";
 
-const initialStudents = [
-  {
-    id: "STU-2026-001",
-    name: "Juan Dela Cruz",
-    email: "juan.delacruz@email.com",
-    grade: "Grade 7",
-    section: "Section A",
-    status: "Active",
-    enrollmentDate: "2026-06-12",
-  },
-  {
-    id: "STU-2026-002",
-    name: "Maria Santos",
-    email: "maria.santos@email.com",
-    grade: "Grade 8",
-    section: "Section B",
-    status: "Active",
-    enrollmentDate: "2026-06-14",
-  },
-  {
-    id: "STU-2026-003",
-    name: "Pedro Reyes",
-    email: "pedro.reyes@email.com",
-    grade: "Grade 9",
-    section: "Section A",
-    status: "Inactive",
-    enrollmentDate: "2026-06-15",
-  },
-  {
-    id: "STU-2026-004",
-    name: "Sofia Ramos",
-    email: "sofia.ramos@email.com",
-    grade: "Grade 10",
-    section: "Section C",
-    status: "Active",
-    enrollmentDate: "2026-06-16",
-  },
-  {
-    id: "STU-2026-005",
-    name: "Mark Villanueva",
-    email: "mark.villanueva@email.com",
-    grade: "Grade 8",
-    section: "Section A",
-    status: "Active",
-    enrollmentDate: "2026-06-18",
-  },
-  {
-    id: "STU-2026-006",
-    name: "Angela Cruz",
-    email: "angela.cruz@email.com",
-    grade: "Grade 7",
-    section: "Section B",
-    status: "Active",
-    enrollmentDate: "2026-06-20",
-  },
-  {
-    id: "STU-2026-007",
-    name: "Daniel Garcia",
-    email: "daniel.garcia@email.com",
-    grade: "Grade 9",
-    section: "Section C",
-    status: "Inactive",
-    enrollmentDate: "2026-06-21",
-  },
-  {
-    id: "STU-2026-008",
-    name: "Isabella Mendoza",
-    email: "isabella.mendoza@email.com",
-    grade: "Grade 10",
-    section: "Section A",
-    status: "Active",
-    enrollmentDate: "2026-06-22",
-  },
-];
+const GRADES = ["Grade 7", "Grade 8", "Grade 9", "Grade 10"];
+
+const formatDate = (date) => {
+  if (!date) return "—";
+
+  const validDate = date instanceof Date ? date : new Date(date);
+
+  if (Number.isNaN(validDate.getTime())) return "—";
+
+  return validDate.toLocaleDateString("en-PH", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+};
+
+const getInitials = (name = "") =>
+  name
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 
 function StudentManagement() {
-  const [students, setStudents] = useState(initialStudents);
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
   const [searchTerm, setSearchTerm] = useState("");
   const [gradeFilter, setGradeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
 
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [showFormModal, setShowFormModal] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
-  const [studentToDelete, setStudentToDelete] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    grade: "Grade 7",
-    section: "Section A",
-    status: "Active",
+    firstName: "",
+    lastName: "",
+    gradeLevel: "",
+    section: "",
+    phone: "",
+    address: "",
+    status: "active",
   });
 
-  const filteredStudents = useMemo(() => {
-    return students.filter((student) => {
-      const search = searchTerm.toLowerCase();
+  // =====================================
+  // LOAD STUDENTS FROM FIRESTORE
+  // =====================================
 
+  const loadStudents = async (showRefresh = false) => {
+    try {
+      if (showRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
+      setError("");
+
+      const result = await getAdminStudents();
+      setStudents(result);
+    } catch (err) {
+      console.error("Unable to load students:", err);
+      setError(err.message || "Unable to retrieve student records.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStudents();
+  }, []);
+
+  // =====================================
+  // SEARCH AND FILTER
+  // =====================================
+
+  const filteredStudents = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
+
+    return students.filter((student) => {
       const matchesSearch =
         student.name.toLowerCase().includes(search) ||
         student.email.toLowerCase().includes(search) ||
         student.id.toLowerCase().includes(search);
 
       const matchesGrade =
-        gradeFilter === "All" || student.grade === gradeFilter;
+        gradeFilter === "All" ||
+        student.gradeLevel === gradeFilter;
 
       const matchesStatus =
-        statusFilter === "All" || student.status === statusFilter;
+        statusFilter === "All" ||
+        (statusFilter === "Active" && student.status === "active") ||
+        (statusFilter === "Suspended" && student.status === "suspended");
 
       return matchesSearch && matchesGrade && matchesStatus;
     });
   }, [students, searchTerm, gradeFilter, statusFilter]);
 
+  // =====================================
+  // SUMMARY COUNTS
+  // =====================================
+
   const activeStudents = students.filter(
-    (student) => student.status === "Active"
+    (student) => student.status === "active"
   ).length;
 
-  const inactiveStudents = students.filter(
-    (student) => student.status === "Inactive"
+  const suspendedStudents = students.filter(
+    (student) => student.status === "suspended"
   ).length;
 
-  const gradeCounts = {
-    "Grade 7": students.filter((s) => s.grade === "Grade 7").length,
-    "Grade 8": students.filter((s) => s.grade === "Grade 8").length,
-    "Grade 9": students.filter((s) => s.grade === "Grade 9").length,
-    "Grade 10": students.filter((s) => s.grade === "Grade 10").length,
+  const gradeCounts = GRADES.reduce((counts, grade) => {
+    counts[grade] = students.filter(
+      (student) => student.gradeLevel === grade
+    ).length;
+
+    return counts;
+  }, {});
+
+  // =====================================
+  // EDIT STUDENT
+  // =====================================
+
+  const openEditModal = (student) => {
+    setSelectedStudent(null);
+    setEditingStudent(student);
+
+    setFormData({
+      firstName: student.firstName,
+      lastName: student.lastName,
+      gradeLevel: student.gradeLevel,
+      section: student.section,
+      phone: student.phone || "",
+      address: student.address || "",
+      status: student.status,
+    });
+
+    setError("");
+    setSuccessMessage("");
   };
 
-  const resetForm = () => {
-    setFormData({
-      name: "",
-      email: "",
-      grade: "Grade 7",
-      section: "Section A",
-      status: "Active",
-    });
+  const closeEditModal = () => {
+    if (saving) return;
+
     setEditingStudent(null);
+    setFormData({
+      firstName: "",
+      lastName: "",
+      gradeLevel: "",
+      section: "",
+      phone: "",
+      address: "",
+      status: "active",
+    });
   };
 
   const handleInputChange = (event) => {
@@ -163,57 +192,67 @@ function StudentManagement() {
     }));
   };
 
-  const handleSaveStudent = (event) => {
+  const handleSaveStudent = async (event) => {
     event.preventDefault();
 
-    if (editingStudent) {
-      setStudents((previous) =>
-        previous.map((student) =>
-          student.id === editingStudent.id
-            ? { ...student, ...formData }
-            : student
-        )
-      );
-    } else {
-      const newStudent = {
-        id: `STU-2026-${String(Date.now()).slice(-6)}`,
-        ...formData,
-        enrollmentDate: new Date().toISOString().split("T")[0],
+    if (!editingStudent) return;
+
+    try {
+      setSaving(true);
+      setError("");
+      setSuccessMessage("");
+
+      const profileUpdates = {
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        gradeLevel: formData.gradeLevel,
+        section: formData.section.trim(),
+        phone: formData.phone.trim(),
+        address: formData.address.trim(),
       };
 
-      setStudents((previous) => [newStudent, ...previous]);
+      await updateStudentProfile(editingStudent.id, profileUpdates);
+
+      if (formData.status !== editingStudent.status) {
+        await updateStudentStatus(
+          editingStudent.id,
+          formData.status
+        );
+      }
+
+      setSuccessMessage("Student information updated successfully.");
+      setEditingStudent(null);
+
+      await loadStudents(true);
+    } catch (err) {
+      console.error("Unable to update student:", err);
+      setError(err.message || "Unable to update student information.");
+    } finally {
+      setSaving(false);
     }
-
-    setShowFormModal(false);
-    resetForm();
   };
 
-  const handleEditStudent = (student) => {
-    setEditingStudent(student);
-    setFormData({
-      name: student.name,
-      email: student.email,
-      grade: student.grade,
-      section: student.section,
-      status: student.status,
-    });
+  // =====================================
+  // VIEW STUDENT
+  // =====================================
 
-    setSelectedStudent(null);
-    setShowFormModal(true);
+  const openStudentDetails = (student) => {
+    setSelectedStudent(student);
   };
 
-  const handleDeleteStudent = () => {
-    setStudents((previous) =>
-      previous.filter((student) => student.id !== studentToDelete.id)
-    );
-
-    setStudentToDelete(null);
+  const closeStudentDetails = () => {
     setSelectedStudent(null);
   };
 
-  const closeFormModal = () => {
-    setShowFormModal(false);
-    resetForm();
+  // =====================================
+  // STATUS LABEL
+  // =====================================
+
+  const getStatusLabel = (status) => {
+    if (status === "active") return "Active";
+    if (status === "suspended") return "Suspended";
+
+    return status || "Unknown";
   };
 
   return (
@@ -229,21 +268,37 @@ function StudentManagement() {
           <h1>Student Management</h1>
 
           <p>
-            Manage student records, grade levels, and enrollment status.
+            Manage registered student accounts, grade levels, and
+            enrollment information.
           </p>
         </div>
 
         <button
           className="admin-students-add-btn"
-          onClick={() => {
-            resetForm();
-            setShowFormModal(true);
-          }}
+          type="button"
+          onClick={() => loadStudents(true)}
+          disabled={refreshing}
         >
-          <Plus size={18} />
-          Add Student
+          <RefreshCw
+            size={18}
+            className={refreshing ? "admin-students-refreshing" : ""}
+          />
+          {refreshing ? "Refreshing..." : "Refresh Records"}
         </button>
       </div>
+
+      {/* FEEDBACK */}
+      {error && (
+        <div className="admin-students-notice">
+          {error}
+        </div>
+      )}
+
+      {successMessage && (
+        <div className="admin-students-notice">
+          {successMessage}
+        </div>
+      )}
 
       {/* SUMMARY CARDS */}
       <div className="admin-students-stats">
@@ -255,7 +310,7 @@ function StudentManagement() {
           <div>
             <span>Total Students</span>
             <h2>{students.length}</h2>
-            <small>Registered student records</small>
+            <small>Registered student accounts</small>
           </div>
         </div>
 
@@ -275,9 +330,9 @@ function StudentManagement() {
             <UserX size={21} />
           </div>
           <div>
-            <span>Inactive Students</span>
-            <h2>{inactiveStudents}</h2>
-            <small>Inactive accounts</small>
+            <span>Suspended Students</span>
+            <h2>{suspendedStudents}</h2>
+            <small>Accounts with restricted access</small>
           </div>
         </div>
 
@@ -350,10 +405,11 @@ function StudentManagement() {
               onChange={(event) => setGradeFilter(event.target.value)}
             >
               <option value="All">All Grades</option>
-              <option value="Grade 7">Grade 7</option>
-              <option value="Grade 8">Grade 8</option>
-              <option value="Grade 9">Grade 9</option>
-              <option value="Grade 10">Grade 10</option>
+              {GRADES.map((grade) => (
+                <option key={grade} value={grade}>
+                  {grade}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -364,7 +420,7 @@ function StudentManagement() {
             >
               <option value="All">All Status</option>
               <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
+              <option value="Suspended">Suspended</option>
             </select>
           </div>
 
@@ -386,63 +442,65 @@ function StudentManagement() {
             </thead>
 
             <tbody>
-              {filteredStudents.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="admin-students-empty">
+                    Loading student records...
+                  </td>
+                </tr>
+              ) : filteredStudents.length > 0 ? (
                 filteredStudents.map((student) => (
                   <tr key={student.id}>
                     <td>
                       <div className="admin-student-name-cell">
                         <div className="admin-student-avatar">
-                          {student.name
-                            .split(" ")
-                            .map((part) => part[0])
-                            .slice(0, 2)
-                            .join("")
-                            .toUpperCase()}
+                          {getInitials(student.name)}
                         </div>
 
                         <div>
-                          <strong>{student.name}</strong>
+                          <strong>{student.name || "Unnamed Student"}</strong>
                           <span>{student.email}</span>
                         </div>
                       </div>
                     </td>
 
-                    <td>{student.id}</td>
-                    <td>{student.grade}</td>
-                    <td>{student.section}</td>
-                    <td>{student.enrollmentDate}</td>
+                    <td title={student.id}>
+                      {student.id.slice(0, 10)}...
+                    </td>
+
+                    <td>{student.gradeLevel || "—"}</td>
+                    <td>{student.section || "—"}</td>
+                    <td>{formatDate(student.enrollmentDate)}</td>
 
                     <td>
                       <span
-                        className={`admin-student-status ${student.status.toLowerCase()}`}
+                        className={`admin-student-status ${
+                          student.status === "active"
+                            ? "active"
+                            : "inactive"
+                        }`}
                       >
                         <span></span>
-                        {student.status}
+                        {getStatusLabel(student.status)}
                       </span>
                     </td>
 
                     <td>
                       <div className="admin-student-actions">
                         <button
+                          type="button"
                           title="View Student"
-                          onClick={() => setSelectedStudent(student)}
+                          onClick={() => openStudentDetails(student)}
                         >
                           <Eye size={16} />
                         </button>
 
                         <button
+                          type="button"
                           title="Edit Student"
-                          onClick={() => handleEditStudent(student)}
+                          onClick={() => openEditModal(student)}
                         >
                           <Edit size={16} />
-                        </button>
-
-                        <button
-                          title="Delete Student"
-                          className="delete"
-                          onClick={() => setStudentToDelete(student)}
-                        >
-                          <Trash2 size={16} />
                         </button>
                       </div>
                     </td>
@@ -451,7 +509,9 @@ function StudentManagement() {
               ) : (
                 <tr>
                   <td colSpan="7" className="admin-students-empty">
-                    No student records found. Try another search or filter.
+                    {error
+                      ? "Student records could not be loaded."
+                      : "No student records found. Try another search or filter."}
                   </td>
                 </tr>
               )}
@@ -461,22 +521,22 @@ function StudentManagement() {
 
       </div>
 
-      {/* ADD / EDIT STUDENT MODAL */}
-      {showFormModal && (
+      {/* EDIT STUDENT MODAL */}
+      {editingStudent && (
         <div className="admin-students-modal-overlay">
           <div className="admin-students-modal">
 
             <div className="admin-students-modal-header">
               <div>
-                <h2>
-                  {editingStudent ? "Edit Student" : "Add New Student"}
-                </h2>
-                <p>
-                  Enter the student's enrollment and account information.
-                </p>
+                <h2>Edit Student</h2>
+                <p>Update the student's profile and account status.</p>
               </div>
 
-              <button onClick={closeFormModal}>
+              <button
+                type="button"
+                onClick={closeEditModal}
+                disabled={saving}
+              >
                 <X size={20} />
               </button>
             </div>
@@ -484,59 +544,89 @@ function StudentManagement() {
             <form onSubmit={handleSaveStudent}>
               <div className="admin-students-modal-body">
 
-                <div className="admin-students-form-group">
-                  <label>Full Name</label>
-                  <input
-                    type="text"
-                    name="name"
-                    placeholder="Enter student's full name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    required
-                  />
+                <div className="admin-students-form-row">
+                  <div className="admin-students-form-group">
+                    <label>First Name</label>
+                    <input
+                      type="text"
+                      name="firstName"
+                      value={formData.firstName}
+                      onChange={handleInputChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="admin-students-form-group">
+                    <label>Last Name</label>
+                    <input
+                      type="text"
+                      name="lastName"
+                      value={formData.lastName}
+                      onChange={handleInputChange}
+                      required
+                    />
+                  </div>
                 </div>
 
                 <div className="admin-students-form-group">
                   <label>Email Address</label>
                   <input
                     type="email"
-                    name="email"
-                    placeholder="Enter student's email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    required
+                    value={editingStudent.email}
+                    disabled
                   />
+                  <small>Email is managed through Firebase Authentication.</small>
                 </div>
 
                 <div className="admin-students-form-row">
-
                   <div className="admin-students-form-group">
                     <label>Grade Level</label>
                     <select
-                      name="grade"
-                      value={formData.grade}
+                      name="gradeLevel"
+                      value={formData.gradeLevel}
                       onChange={handleInputChange}
                     >
-                      <option value="Grade 7">Grade 7</option>
-                      <option value="Grade 8">Grade 8</option>
-                      <option value="Grade 9">Grade 9</option>
-                      <option value="Grade 10">Grade 10</option>
+                      <option value="">Select Grade</option>
+                      {GRADES.map((grade) => (
+                        <option key={grade} value={grade}>
+                          {grade}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
                   <div className="admin-students-form-group">
                     <label>Section</label>
-                    <select
+                    <input
+                      type="text"
                       name="section"
+                      placeholder="Enter section"
                       value={formData.section}
                       onChange={handleInputChange}
-                    >
-                      <option value="Section A">Section A</option>
-                      <option value="Section B">Section B</option>
-                      <option value="Section C">Section C</option>
-                    </select>
+                    />
                   </div>
+                </div>
 
+                <div className="admin-students-form-group">
+                  <label>Phone Number</label>
+                  <input
+                    type="text"
+                    name="phone"
+                    placeholder="Enter phone number"
+                    value={formData.phone}
+                    onChange={handleInputChange}
+                  />
+                </div>
+
+                <div className="admin-students-form-group">
+                  <label>Address</label>
+                  <input
+                    type="text"
+                    name="address"
+                    placeholder="Enter address"
+                    value={formData.address}
+                    onChange={handleInputChange}
+                  />
                 </div>
 
                 <div className="admin-students-form-group">
@@ -546,14 +636,15 @@ function StudentManagement() {
                     value={formData.status}
                     onChange={handleInputChange}
                   >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
+                    <option value="active">Active</option>
+                    <option value="suspended">Suspended</option>
                   </select>
                 </div>
 
                 <div className="admin-students-notice">
-                  Student account creation and permanent database storage
-                  will be connected during backend integration.
+                  Suspending an account prevents the student from
+                  accessing protected areas of ReadRight. The account
+                  record is retained.
                 </div>
 
               </div>
@@ -562,7 +653,8 @@ function StudentManagement() {
                 <button
                   type="button"
                   className="admin-students-cancel-btn"
-                  onClick={closeFormModal}
+                  onClick={closeEditModal}
+                  disabled={saving}
                 >
                   Cancel
                 </button>
@@ -570,8 +662,9 @@ function StudentManagement() {
                 <button
                   type="submit"
                   className="admin-students-save-btn"
+                  disabled={saving}
                 >
-                  {editingStudent ? "Save Changes" : "Add Student"}
+                  {saving ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -584,7 +677,7 @@ function StudentManagement() {
       {selectedStudent && (
         <div
           className="admin-students-modal-overlay"
-          onClick={() => setSelectedStudent(null)}
+          onClick={closeStudentDetails}
         >
           <div
             className="admin-students-modal"
@@ -596,19 +689,14 @@ function StudentManagement() {
                 <p>Student enrollment and account information.</p>
               </div>
 
-              <button onClick={() => setSelectedStudent(null)}>
+              <button type="button" onClick={closeStudentDetails}>
                 <X size={20} />
               </button>
             </div>
 
             <div className="admin-student-details">
               <div className="admin-student-details-avatar">
-                {selectedStudent.name
-                  .split(" ")
-                  .map((part) => part[0])
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase()}
+                {getInitials(selectedStudent.name)}
               </div>
 
               <h3>{selectedStudent.name}</h3>
@@ -622,82 +710,53 @@ function StudentManagement() {
 
                 <div>
                   <span>Grade Level</span>
-                  <strong>{selectedStudent.grade}</strong>
+                  <strong>{selectedStudent.gradeLevel || "—"}</strong>
                 </div>
 
                 <div>
                   <span>Section</span>
-                  <strong>{selectedStudent.section}</strong>
+                  <strong>{selectedStudent.section || "—"}</strong>
                 </div>
 
                 <div>
                   <span>Account Status</span>
-                  <strong>{selectedStudent.status}</strong>
+                  <strong>{getStatusLabel(selectedStudent.status)}</strong>
                 </div>
 
                 <div>
                   <span>Enrollment Date</span>
-                  <strong>{selectedStudent.enrollmentDate}</strong>
+                  <strong>{formatDate(selectedStudent.enrollmentDate)}</strong>
+                </div>
+
+                <div>
+                  <span>Phone Number</span>
+                  <strong>{selectedStudent.phone || "—"}</strong>
+                </div>
+
+                <div>
+                  <span>Address</span>
+                  <strong>{selectedStudent.address || "—"}</strong>
                 </div>
               </div>
 
               <div className="admin-student-details-actions">
                 <button
                   className="admin-students-cancel-btn"
-                  onClick={() => setSelectedStudent(null)}
+                  type="button"
+                  onClick={closeStudentDetails}
                 >
                   Close
                 </button>
 
                 <button
                   className="admin-students-save-btn"
-                  onClick={() => handleEditStudent(selectedStudent)}
+                  type="button"
+                  onClick={() => openEditModal(selectedStudent)}
                 >
                   <Edit size={15} />
                   Edit Student
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* DELETE CONFIRMATION */}
-      {studentToDelete && (
-        <div
-          className="admin-students-modal-overlay"
-          onClick={() => setStudentToDelete(null)}
-        >
-          <div
-            className="admin-students-confirm-modal"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="admin-students-delete-icon">
-              <Trash2 size={23} />
-            </div>
-
-            <h2>Delete Student Record?</h2>
-
-            <p>
-              Are you sure you want to delete the record of{" "}
-              <strong>{studentToDelete.name}</strong>? This action cannot
-              be undone.
-            </p>
-
-            <div className="admin-students-modal-footer">
-              <button
-                className="admin-students-cancel-btn"
-                onClick={() => setStudentToDelete(null)}
-              >
-                Cancel
-              </button>
-
-              <button
-                className="admin-students-delete-btn"
-                onClick={handleDeleteStudent}
-              >
-                Delete Student
-              </button>
             </div>
           </div>
         </div>

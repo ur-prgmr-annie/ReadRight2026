@@ -15,6 +15,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import StudentLogin from "./pages/auth/StudentLogin";
 import StudentRegister from "./pages/auth/StudentRegister";
 import TeacherRegister from "./pages/auth/TeacherRegister";
+import ForgotPassword from "./pages/auth/ForgotPassword";
 
 // =================================
 // STUDENT LAYOUT
@@ -23,6 +24,7 @@ import StudentLayout from "./layouts/StudentLayout";
 
 // STUDENT PAGES
 import StudentDashboard from "./pages/student/StudentDashboard";
+import StudentClasses from "./pages/student/StudentClasses";
 import ReadingLibrary from "./pages/student/ReadingLibrary";
 import PassageViewer from "./pages/student/PassageViewer";
 import Comprehension from "./pages/student/Comprehension";
@@ -35,7 +37,7 @@ import VocabularyNotebook from "./pages/student/VocabularyNotebook";
 import StudentAchievements from "./pages/student/StudentAchievements";
 import StudentNotifications from "./pages/student/StudentNotifications";
 import StudentProfile from "./pages/student/StudentProfile";
-
+import StudentActivities from "./pages/student/StudentActivities";
 // =================================
 // TEACHER LAYOUT
 // =================================
@@ -54,8 +56,6 @@ import TeacherNotifications from "./pages/teacher/TeacherNotifications";
 import TeacherProfile from "./pages/teacher/TeacherProfile";
 import TeacherSettings from "./pages/teacher/TeacherSettings";
 
-
-import ForgotPassword from "./pages/auth/ForgotPassword";
 // =================================
 // ADMIN LAYOUT
 // =================================
@@ -84,35 +84,17 @@ function App() {
       <BrowserRouter>
         <Routes>
 
-          {/* =================================
-              DEFAULT ROUTE
-          ================================= */}
+          {/* DEFAULT ROUTE */}
           <Route
             path="/"
             element={<Navigate to="/login" replace />}
           />
 
-          {/* =================================
-              PUBLIC AUTHENTICATION ROUTES
-          ================================= */}
-          <Route
-            path="/login"
-            element={<StudentLogin />}
-          />
-
-          <Route
-            path="/register"
-            element={<StudentRegister />}
-          />
-
-          <Route
-            path="/teacher-register"
-            element={<TeacherRegister />}
-          />
-           <Route
-            path="/forgot-password"
-            element={<ForgotPassword />}
-          />
+          {/* PUBLIC AUTHENTICATION ROUTES */}
+          <Route path="/login" element={<StudentLogin />} />
+          <Route path="/register" element={<StudentRegister />} />
+          <Route path="/teacher-register" element={<TeacherRegister />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
 
           {/* =================================
               PROTECTED STUDENT PORTAL
@@ -120,6 +102,7 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
             <Route path="/student" element={<StudentLayout />}>
               <Route path="dashboard" element={<StudentDashboard />} />
+              <Route path="classes" element={<StudentClasses />} />
               <Route path="reading-library" element={<ReadingLibrary />} />
               <Route path="passage" element={<PassageViewer />} />
               <Route path="comprehension" element={<Comprehension />} />
@@ -133,6 +116,7 @@ function App() {
               <Route path="notifications" element={<StudentNotifications />} />
               <Route path="profile" element={<StudentProfile />} />
               <Route path="settings" element={<StudentProfile />} />
+              <Route path="activities" element={<StudentActivities />} />
             </Route>
           </Route>
 
@@ -145,10 +129,7 @@ function App() {
               <Route path="students" element={<StudentManagement />} />
               <Route path="classes" element={<ClassManagement />} />
               <Route path="reading-materials" element={<ReadingMaterials />} />
-              <Route
-                path="grammar-lessons"
-                element={<GrammarLessonsManagement />}
-              />
+              <Route path="grammar-lessons" element={<GrammarLessonsManagement />} />
               <Route path="activities" element={<ActivitiesManagement />} />
               <Route path="submissions" element={<StudentSubmissions />} />
               <Route path="reports" element={<ReportsAnalytics />} />
@@ -178,9 +159,7 @@ function App() {
             </Route>
           </Route>
 
-          {/* =================================
-              UNKNOWN ROUTES
-          ================================= */}
+          {/* UNKNOWN ROUTES */}
           <Route
             path="*"
             element={<Navigate to="/login" replace />}
