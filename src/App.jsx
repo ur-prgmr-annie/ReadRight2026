@@ -14,6 +14,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 import StudentLogin from "./pages/auth/StudentLogin";
 import StudentRegister from "./pages/auth/StudentRegister";
+import TeacherRegister from "./pages/auth/TeacherRegister";
 
 // =================================
 // STUDENT LAYOUT
@@ -53,6 +54,8 @@ import TeacherNotifications from "./pages/teacher/TeacherNotifications";
 import TeacherProfile from "./pages/teacher/TeacherProfile";
 import TeacherSettings from "./pages/teacher/TeacherSettings";
 
+
+import ForgotPassword from "./pages/auth/ForgotPassword";
 // =================================
 // ADMIN LAYOUT
 // =================================
@@ -100,6 +103,15 @@ function App() {
           <Route
             path="/register"
             element={<StudentRegister />}
+          />
+
+          <Route
+            path="/teacher-register"
+            element={<TeacherRegister />}
+          />
+           <Route
+            path="/forgot-password"
+            element={<ForgotPassword />}
           />
 
           {/* =================================

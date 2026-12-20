@@ -8,8 +8,10 @@ import {
 } from "firebase/auth";
 
 import { auth } from "./firebase";
+
 import {
   createStudentProfile,
+  createTeacherProfile,
   getUserProfile
 } from "./userService";
 
@@ -43,7 +45,6 @@ export const registerStudent = async (formData) => {
       throw new Error("Password must contain at least 8 characters.");
     }
 
-    // Create Firebase Authentication account
     userCredential = await createUserWithEmailAndPassword(
       auth,
       email.trim(),
@@ -52,7 +53,6 @@ export const registerStudent = async (formData) => {
 
     const user = userCredential.user;
 
-    // Create corresponding Firestore profile
     await createStudentProfile(user.uid, {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
@@ -68,13 +68,17 @@ export const registerStudent = async (formData) => {
     };
 
   } catch (error) {
-    // Remove the newly created Auth account if profile
-    // creation fails, avoiding an incomplete registration.
     if (userCredential?.user) {
       try {
         await deleteUser(userCredential.user);
       } catch (cleanupError) {
-        console.error("Registration cleanup failed:", cleanupError);
+        console.error("Student registration cleanup failed:", cleanupError);
+
+        try {
+          await signOut(auth);
+        } catch (signOutError) {
+          console.error("Student sign-out failed:", signOutError);
+        }
       }
     }
 
@@ -83,7 +87,98 @@ export const registerStudent = async (formData) => {
   }
 };
 
+// ========================================
+// TEACHER REGISTRATION
+// ========================================
+export const registerTeacher = async (teacherData) => {
+  let userCredential = null;
+  let profileCreated = false;
 
+  try {
+    const {
+      firstName,
+      lastName,
+      email,
+      password,
+      schoolName,
+      position
+    } = teacherData;
+
+    if (
+      !firstName?.trim() ||
+      !lastName?.trim() ||
+      !email?.trim() ||
+      !password ||
+      !schoolName?.trim() ||
+      !position
+    ) {
+      throw new Error("Please complete all required fields.");
+    }
+
+    if (password.length < 8) {
+      throw new Error("Password must contain at least 8 characters.");
+    }
+
+    userCredential = await createUserWithEmailAndPassword(
+      auth,
+      email.trim(),
+      password
+    );
+
+    const user = userCredential.user;
+
+    await createTeacherProfile(user.uid, {
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: user.email,
+      schoolName: schoolName.trim(),
+      position
+    });
+
+    profileCreated = true;
+
+    // Pending teachers must not remain signed in.
+    await signOut(auth);
+
+    return {
+      uid: user.uid,
+      email: user.email,
+      role: "teacher",
+      status: "pending"
+    };
+
+  } catch (error) {
+    console.error("Teacher registration error:", error);
+
+    if (userCredential?.user) {
+      if (profileCreated) {
+        try {
+          await signOut(auth);
+        } catch (signOutError) {
+          console.error("Teacher sign-out failed:", signOutError);
+        }
+      } else {
+        try {
+          await deleteUser(userCredential.user);
+        } catch (cleanupError) {
+          console.error("Teacher registration cleanup failed:", cleanupError);
+
+          try {
+            await signOut(auth);
+          } catch (signOutError) {
+            console.error("Teacher sign-out failed:", signOutError);
+          }
+        }
+      }
+    }
+
+    throw error;
+  }
+};
+
+// ========================================
+// UNIFIED USER LOGIN
+// ========================================
 export const authenticateUser = async (email, password) => {
   try {
     const userCredential = await signInWithEmailAndPassword(
@@ -93,7 +188,6 @@ export const authenticateUser = async (email, password) => {
     );
 
     const user = userCredential.user;
-
     const profile = await getUserProfile(user.uid);
 
     if (!profile) {
@@ -167,7 +261,9 @@ export const authenticateUser = async (email, password) => {
   }
 };
 
-// Keep this function for compatibility with existing components.
+// ========================================
+// STUDENT LOGIN COMPATIBILITY
+// ========================================
 export const loginStudent = async (email, password) => {
   const result = await authenticateUser(email, password);
 
@@ -185,8 +281,9 @@ export const loginStudent = async (email, password) => {
   };
 };
 
-
-
+// ========================================
+// LOGOUT
+// ========================================
 export const logoutUser = async () => {
   try {
     await signOut(auth);
@@ -205,57 +302,6 @@ export const resetUserPassword = async (email) => {
     return true;
   } catch (error) {
     console.error("Password reset error:", error);
-    throw error;
-  }
-};
-
-export const registerTeacher = async (teacherData) => {
-  let userCredential = null;
-
-  try {
-    userCredential = await createUserWithEmailAndPassword(
-      auth,
-      teacherData.email.trim(),
-      teacherData.password
-    );
-
-    const user = userCredential.user;
-
-    await createTeacherProfile(user.uid, {
-      firstName: teacherData.firstName,
-      lastName: teacherData.lastName,
-      email: teacherData.email.trim(),
-      schoolName: teacherData.schoolName,
-      position: teacherData.position
-    });
-
-    // Registration is pending, so do not leave the teacher signed in.
-    await signOut(auth);
-
-    return {
-      uid: user.uid,
-      email: user.email,
-      status: "pending"
-    };
-  } catch (error) {
-    console.error("Teacher registration failed:", error);
-
-    // Remove the newly created Authentication account if
-    // the Firestore profile could not be created.
-    if (userCredential?.user) {
-      try {
-        await deleteUser(userCredential.user);
-      } catch (cleanupError) {
-        console.error("Unable to clean up incomplete account:", cleanupError);
-
-        try {
-          await signOut(auth);
-        } catch (signOutError) {
-          console.error("Unable to sign out after registration error:", signOutError);
-        }
-      }
-    }
-
     throw error;
   }
 };

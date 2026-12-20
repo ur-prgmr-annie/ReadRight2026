@@ -38,6 +38,34 @@ export const createStudentProfile = async (uid, profileData) => {
 };
 
 // ========================================
+// CREATE TEACHER PROFILE
+// ========================================
+export const createTeacherProfile = async (uid, profileData) => {
+  try {
+    const userRef = doc(db, "users", uid);
+
+    const userData = {
+      firstName: profileData.firstName,
+      lastName: profileData.lastName,
+      email: profileData.email,
+      role: "teacher",
+      schoolName: profileData.schoolName,
+      position: profileData.position,
+      status: "pending",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+
+    await setDoc(userRef, userData);
+
+    return userData;
+  } catch (error) {
+    console.error("Error creating teacher profile:", error);
+    throw error;
+  }
+};
+
+// ========================================
 // GET USER PROFILE
 // ========================================
 export const getUserProfile = async (uid) => {
@@ -107,31 +135,6 @@ export const getUserRole = async (uid) => {
     return userProfile?.role || null;
   } catch (error) {
     console.error("Error retrieving user role:", error);
-    throw error;
-  }
-};
-
-export const createTeacherProfile = async (uid, profileData) => {
-  try {
-    const userRef = doc(db, "users", uid);
-
-    const userData = {
-      firstName: profileData.firstName,
-      lastName: profileData.lastName,
-      email: profileData.email,
-      role: "teacher",
-      schoolName: profileData.schoolName,
-      position: profileData.position,
-      status: "pending",
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    };
-
-    await setDoc(userRef, userData);
-
-    return userData;
-  } catch (error) {
-    console.error("Error creating teacher profile:", error);
     throw error;
   }
 };

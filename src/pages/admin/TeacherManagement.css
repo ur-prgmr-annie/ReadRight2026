@@ -769,3 +769,231 @@
     padding: 20px 18px;
   }
 }
+
+/* ========================================
+   TEACHER APPLICATION MANAGEMENT
+======================================== */
+
+/* REFRESH BUTTON */
+
+.admin-teachers-refresh-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 17px;
+  color: #17365d;
+  background: #ffffff;
+  border: 1px solid #dce4ed;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.admin-teachers-refresh-btn:hover:not(:disabled) {
+  background: #edf3f8;
+  border-color: #245a81;
+}
+
+.admin-teachers-refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* FEEDBACK MESSAGES */
+
+.admin-teachers-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 15px;
+  margin-bottom: 18px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.admin-teachers-feedback svg {
+  flex-shrink: 0;
+}
+
+.admin-teachers-feedback span {
+  flex: 1;
+}
+
+.admin-teachers-feedback button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.admin-teachers-feedback.error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+}
+
+.admin-teachers-feedback.success {
+  color: #18794e;
+  background: #ecfdf3;
+  border: 1px solid #abefc6;
+}
+
+/* APPLICATION STATUS */
+
+.admin-teacher-status.pending {
+  color: #b7791f;
+}
+
+.admin-teacher-status.pending > span {
+  background: #e5a23b;
+}
+
+.admin-teacher-status.rejected {
+  color: #c03935;
+}
+
+.admin-teacher-status.rejected > span {
+  background: #d9534f;
+}
+
+/* ACTION BUTTONS */
+
+.admin-teacher-actions button.approve {
+  color: #26966b;
+}
+
+.admin-teacher-actions button.approve:hover {
+  color: #ffffff;
+  background: #26966b;
+}
+
+.admin-teacher-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* LOADING SPINNER */
+
+.admin-teachers-spinner {
+  animation: admin-teachers-spin 1s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes admin-teachers-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.admin-teachers-empty {
+  display: table-cell;
+  vertical-align: middle;
+}
+
+.admin-teachers-empty svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 9px;
+}
+
+/* DETAILS STATUS */
+
+.detail-status {
+  text-transform: capitalize;
+}
+
+.detail-status.pending {
+  color: #b7791f;
+}
+
+.detail-status.active {
+  color: #26966b;
+}
+
+.detail-status.rejected {
+  color: #c03935;
+}
+
+.detail-full-width {
+  grid-column: 1 / -1;
+}
+
+/* REJECTION MODAL */
+
+.admin-teachers-reject-modal {
+  max-width: 480px;
+}
+
+.admin-teachers-reject-applicant {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px;
+  margin-bottom: 20px;
+  background: #f7f9fb;
+  border: 1px solid #e8edf3;
+  border-radius: 8px;
+}
+
+.admin-teachers-reject-applicant strong {
+  color: #17365d;
+  font-size: 13px;
+}
+
+.admin-teachers-reject-applicant span {
+  color: #8995a5;
+  font-size: 11px;
+}
+
+.admin-teachers-form-group textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 12px;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1px solid #e2e8ef;
+  border-radius: 7px;
+  outline: none;
+  color: #26364a;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.admin-teachers-form-group textarea:focus {
+  border-color: #245a81;
+  box-shadow: 0 0 0 3px rgba(36, 90, 129, 0.08);
+}
+
+.admin-teachers-form-group small {
+  color: #8995a5;
+  font-size: 10px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 520px) {
+  .admin-teachers-refresh-btn {
+    width: 100%;
+  }
+
+  .admin-teachers-header {
+    width: 100%;
+  }
+
+  .admin-teachers-feedback {
+    font-size: 11px;
+  }
+
+  .admin-teachers-reject-modal .admin-teachers-modal-footer {
+    flex-wrap: wrap;
+  }
+}

@@ -1,197 +1,346 @@
 
-import React, { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
 import {
   Search,
-  Plus,
   Users,
   UserCheck,
   UserX,
   GraduationCap,
   Eye,
-  Edit,
-  Trash2,
   X,
   Filter,
+  Clock,
+  CheckCircle,
+  XCircle,
+  RefreshCw,
+  AlertCircle,
+  Building2,
+  BriefcaseBusiness,
+  LoaderCircle
 } from "lucide-react";
+
+import { auth } from "../../firebase/firebase";
 import "./TeacherManagement.css";
 
-const initialTeachers = [
-  {
-    id: "TCH-2026-001",
-    name: "Clara Reyes",
-    email: "clara.reyes@email.com",
-    subject: "English",
-    classes: 4,
-    status: "Active",
-    dateAdded: "2026-06-10",
-  },
-  {
-    id: "TCH-2026-002",
-    name: "Ana Garcia",
-    email: "ana.garcia@email.com",
-    subject: "English",
-    classes: 3,
-    status: "Active",
-    dateAdded: "2026-06-12",
-  },
-  {
-    id: "TCH-2026-003",
-    name: "Carlo Mendoza",
-    email: "carlo.mendoza@email.com",
-    subject: "English",
-    classes: 2,
-    status: "Active",
-    dateAdded: "2026-06-14",
-  },
-  {
-    id: "TCH-2026-004",
-    name: "Elena Cruz",
-    email: "elena.cruz@email.com",
-    subject: "English",
-    classes: 0,
-    status: "Inactive",
-    dateAdded: "2026-06-16",
-  },
-  {
-    id: "TCH-2026-005",
-    name: "Roberto Santos",
-    email: "roberto.santos@email.com",
-    subject: "English",
-    classes: 3,
-    status: "Active",
-    dateAdded: "2026-06-18",
-  },
-  {
-    id: "TCH-2026-006",
-    name: "Patricia Ramos",
-    email: "patricia.ramos@email.com",
-    subject: "English",
-    classes: 2,
-    status: "Active",
-    dateAdded: "2026-06-20",
-  },
-];
+const API_URL = "http://localhost:3000/api/admin/teacher-applications";
+
+function formatDate(timestamp) {
+  if (!timestamp) return "Not available";
+
+  let date;
+
+  if (typeof timestamp.toDate === "function") {
+    date = timestamp.toDate();
+  } else if (timestamp.seconds) {
+    date = new Date(timestamp.seconds * 1000);
+  } else if (timestamp._seconds) {
+    date = new Date(timestamp._seconds * 1000);
+  } else {
+    date = new Date(timestamp);
+  }
+
+  if (Number.isNaN(date.getTime())) return "Not available";
+
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric"
+  });
+}
+
+function getTeacherName(teacher) {
+  return `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "Unnamed Teacher";
+}
+
+function getInitials(name) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
 
 function TeacherManagement() {
-  const [teachers, setTeachers] = useState(initialTeachers);
+  const [teachers, setTeachers] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
 
   const [selectedTeacher, setSelectedTeacher] = useState(null);
-  const [showFormModal, setShowFormModal] = useState(false);
-  const [editingTeacher, setEditingTeacher] = useState(null);
-  const [teacherToDelete, setTeacherToDelete] = useState(null);
+  const [teacherToReject, setTeacherToReject] = useState(null);
+  const [rejectionReason, setRejectionReason] = useState("");
 
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    subject: "English",
-    classes: 0,
-    status: "Active",
-  });
+  const [loading, setLoading] = useState(true);
+  const [processing, setProcessing] = useState(false);
+  const [processingUid, setProcessingUid] = useState(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  // ========================================
+  // GET ADMIN TOKEN
+  // ========================================
+
+  const getAdminToken = async () => {
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+      throw new Error("Your administrator session has expired. Please sign in again.");
+    }
+
+    return currentUser.getIdToken();
+  };
+
+  // ========================================
+  // LOAD TEACHER APPLICATIONS
+  // ========================================
+
+  const loadTeachers = useCallback(async (showLoader = true) => {
+    try {
+      if (showLoader) setLoading(true);
+
+      setError("");
+
+      const token = await getAdminToken();
+
+      const statuses = ["pending", "active", "rejected"];
+
+      const responses = await Promise.all(
+        statuses.map(async (status) => {
+          const response = await fetch(
+            `${API_URL}?status=${status}`,
+            {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${token}`
+              }
+            }
+          );
+
+          const result = await response.json();
+
+          if (!response.ok || !result.success) {
+            throw new Error(
+              result.message || `Unable to load ${status} teachers.`
+            );
+          }
+
+          return result.applications || [];
+        })
+      );
+
+      const allTeachers = responses
+        .flat()
+        .map((teacher) => ({
+          ...teacher,
+          name: getTeacherName(teacher),
+          dateAdded: formatDate(teacher.createdAt),
+          status: teacher.status
+        }));
+
+      setTeachers(allTeachers);
+
+    } catch (err) {
+      console.error("Teacher loading error:", err);
+      setError(err.message || "Unable to load teacher records.");
+    } finally {
+      if (showLoader) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTeachers();
+  }, [loadTeachers]);
+
+  // ========================================
+  // SEARCH AND FILTER
+  // ========================================
 
   const filteredTeachers = useMemo(() => {
-    return teachers.filter((teacher) => {
-      const search = searchTerm.toLowerCase();
+    const search = searchTerm.toLowerCase().trim();
 
+    return teachers.filter((teacher) => {
       const matchesSearch =
         teacher.name.toLowerCase().includes(search) ||
-        teacher.email.toLowerCase().includes(search) ||
+        (teacher.email || "").toLowerCase().includes(search) ||
+        (teacher.schoolName || "").toLowerCase().includes(search) ||
+        (teacher.position || "").toLowerCase().includes(search) ||
         teacher.id.toLowerCase().includes(search);
 
       const matchesStatus =
-        statusFilter === "All" || teacher.status === statusFilter;
+        statusFilter === "All" ||
+        teacher.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
   }, [teachers, searchTerm, statusFilter]);
 
+  // ========================================
+  // STATISTICS
+  // ========================================
+
+  const pendingTeachers = teachers.filter(
+    (teacher) => teacher.status === "pending"
+  ).length;
+
   const activeTeachers = teachers.filter(
-    (teacher) => teacher.status === "Active"
+    (teacher) => teacher.status === "active"
   ).length;
 
-  const inactiveTeachers = teachers.filter(
-    (teacher) => teacher.status === "Inactive"
+  const rejectedTeachers = teachers.filter(
+    (teacher) => teacher.status === "rejected"
   ).length;
 
-  const totalClasses = teachers.reduce(
-    (total, teacher) => total + Number(teacher.classes),
-    0
-  );
+  // ========================================
+  // APPROVE APPLICATION
+  // ========================================
 
-  const resetForm = () => {
-    setFormData({
-      name: "",
-      email: "",
-      subject: "English",
-      classes: 0,
-      status: "Active",
-    });
-    setEditingTeacher(null);
-  };
-
-  const handleInputChange = (event) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: name === "classes" ? Number(value) : value,
-    }));
-  };
-
-  const handleSaveTeacher = (event) => {
-    event.preventDefault();
-
-    if (editingTeacher) {
-      setTeachers((previous) =>
-        previous.map((teacher) =>
-          teacher.id === editingTeacher.id
-            ? { ...teacher, ...formData }
-            : teacher
-        )
-      );
-    } else {
-      const newTeacher = {
-        id: `TCH-2026-${String(Date.now()).slice(-6)}`,
-        ...formData,
-        dateAdded: new Date().toISOString().split("T")[0],
-      };
-
-      setTeachers((previous) => [newTeacher, ...previous]);
-    }
-
-    setShowFormModal(false);
-    resetForm();
-  };
-
-  const handleEditTeacher = (teacher) => {
-    setEditingTeacher(teacher);
-
-    setFormData({
-      name: teacher.name,
-      email: teacher.email,
-      subject: teacher.subject,
-      classes: teacher.classes,
-      status: teacher.status,
-    });
-
-    setSelectedTeacher(null);
-    setShowFormModal(true);
-  };
-
-  const handleDeleteTeacher = () => {
-    setTeachers((previous) =>
-      previous.filter((teacher) => teacher.id !== teacherToDelete.id)
+  const handleApproveTeacher = async (teacher) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to approve ${teacher.name}'s application?`
     );
 
-    setTeacherToDelete(null);
-    setSelectedTeacher(null);
+    if (!confirmed) return;
+
+    try {
+      setProcessing(true);
+      setProcessingUid(teacher.id);
+      setError("");
+      setSuccess("");
+
+      const token = await getAdminToken();
+
+      const response = await fetch(
+        `${API_URL}/${encodeURIComponent(teacher.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            action: "approve"
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Unable to approve teacher application."
+        );
+      }
+
+      setSuccess(`${teacher.name}'s application has been approved.`);
+
+      setSelectedTeacher(null);
+
+      await loadTeachers(false);
+
+    } catch (err) {
+      console.error("Teacher approval error:", err);
+      setError(err.message || "Unable to approve application.");
+    } finally {
+      setProcessing(false);
+      setProcessingUid(null);
+    }
   };
 
-  const closeFormModal = () => {
-    setShowFormModal(false);
-    resetForm();
+  // ========================================
+  // OPEN REJECTION MODAL
+  // ========================================
+
+  const openRejectModal = (teacher) => {
+    setTeacherToReject(teacher);
+    setRejectionReason("");
+    setError("");
   };
+
+  // ========================================
+  // REJECT APPLICATION
+  // ========================================
+
+  const handleRejectTeacher = async (event) => {
+    event.preventDefault();
+
+    if (!teacherToReject) return;
+
+    if (!rejectionReason.trim()) {
+      setError("Please provide a reason for rejecting this application.");
+      return;
+    }
+
+    try {
+      setProcessing(true);
+      setProcessingUid(teacherToReject.id);
+      setError("");
+      setSuccess("");
+
+      const token = await getAdminToken();
+
+      const response = await fetch(
+        `${API_URL}/${encodeURIComponent(teacherToReject.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            action: "reject",
+            reason: rejectionReason.trim()
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Unable to reject teacher application."
+        );
+      }
+
+      setSuccess(
+        `${teacherToReject.name}'s application has been rejected.`
+      );
+
+      setTeacherToReject(null);
+      setRejectionReason("");
+      setSelectedTeacher(null);
+
+      await loadTeachers(false);
+
+    } catch (err) {
+      console.error("Teacher rejection error:", err);
+      setError(err.message || "Unable to reject application.");
+    } finally {
+      setProcessing(false);
+      setProcessingUid(null);
+    }
+  };
+
+  // ========================================
+  // CLOSE MODALS
+  // ========================================
+
+  const closeRejectModal = () => {
+    if (processing) return;
+
+    setTeacherToReject(null);
+    setRejectionReason("");
+    setError("");
+  };
+
+  const closeDetailsModal = () => {
+    if (!processing) setSelectedTeacher(null);
+  };
+
+  // ========================================
+  // RENDER
+  // ========================================
 
   return (
     <div className="admin-teachers-page">
@@ -206,21 +355,40 @@ function TeacherManagement() {
           <h1>Teacher Management</h1>
 
           <p>
-            Manage teacher accounts, assigned subjects, and teaching records.
+            Review teacher applications and manage registered teacher accounts.
           </p>
         </div>
 
         <button
-          className="admin-teachers-add-btn"
-          onClick={() => {
-            resetForm();
-            setShowFormModal(true);
-          }}
+          className="admin-teachers-refresh-btn"
+          onClick={() => loadTeachers()}
+          disabled={loading || processing}
         >
-          <Plus size={18} />
-          Add Teacher
+          <RefreshCw size={17} />
+          Refresh Records
         </button>
       </div>
+
+      {/* FEEDBACK MESSAGES */}
+      {error && (
+        <div className="admin-teachers-feedback error" role="alert">
+          <AlertCircle size={18} />
+          <span>{error}</span>
+          <button onClick={() => setError("")} aria-label="Dismiss error">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {success && (
+        <div className="admin-teachers-feedback success" role="status">
+          <CheckCircle size={18} />
+          <span>{success}</span>
+          <button onClick={() => setSuccess("")} aria-label="Dismiss message">
+            <X size={16} />
+          </button>
+        </div>
+      )}
 
       {/* SUMMARY CARDS */}
       <div className="admin-teachers-stats">
@@ -230,9 +398,20 @@ function TeacherManagement() {
             <Users size={21} />
           </div>
           <div>
-            <span>Total Teachers</span>
+            <span>Total Applications</span>
             <h2>{teachers.length}</h2>
-            <small>Registered teacher accounts</small>
+            <small>All teacher records</small>
+          </div>
+        </div>
+
+        <div className="admin-teacher-stat-card">
+          <div className="admin-teacher-stat-icon orange">
+            <Clock size={21} />
+          </div>
+          <div>
+            <span>Pending Applications</span>
+            <h2>{pendingTeachers}</h2>
+            <small>Awaiting administrator review</small>
           </div>
         </div>
 
@@ -241,31 +420,20 @@ function TeacherManagement() {
             <UserCheck size={21} />
           </div>
           <div>
-            <span>Active Teachers</span>
+            <span>Approved Teachers</span>
             <h2>{activeTeachers}</h2>
-            <small>Currently active accounts</small>
-          </div>
-        </div>
-
-        <div className="admin-teacher-stat-card">
-          <div className="admin-teacher-stat-icon orange">
-            <UserX size={21} />
-          </div>
-          <div>
-            <span>Inactive Teachers</span>
-            <h2>{inactiveTeachers}</h2>
-            <small>Inactive accounts</small>
+            <small>Active teacher accounts</small>
           </div>
         </div>
 
         <div className="admin-teacher-stat-card">
           <div className="admin-teacher-stat-icon purple">
-            <GraduationCap size={21} />
+            <UserX size={21} />
           </div>
           <div>
-            <span>Assigned Classes</span>
-            <h2>{totalClasses}</h2>
-            <small>Total teacher class assignments</small>
+            <span>Rejected Applications</span>
+            <h2>{rejectedTeachers}</h2>
+            <small>Applications not approved</small>
           </div>
         </div>
 
@@ -276,12 +444,14 @@ function TeacherManagement() {
 
         <div className="admin-teachers-card-header">
           <div>
-            <h2>Registered Teachers</h2>
-            <p>View and manage all teacher accounts.</p>
+            <h2>Teacher Applications and Records</h2>
+            <p>
+              Review applications and monitor teacher account statuses.
+            </p>
           </div>
 
           <span className="admin-teachers-count">
-            {filteredTeachers.length} teachers found
+            {filteredTeachers.length} records found
           </span>
         </div>
 
@@ -293,7 +463,7 @@ function TeacherManagement() {
 
             <input
               type="text"
-              placeholder="Search teacher name, email, or ID..."
+              placeholder="Search name, email, school, or position..."
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
             />
@@ -307,8 +477,9 @@ function TeacherManagement() {
               onChange={(event) => setStatusFilter(event.target.value)}
             >
               <option value="All">All Status</option>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
+              <option value="pending">Pending</option>
+              <option value="active">Approved</option>
+              <option value="rejected">Rejected</option>
             </select>
           </div>
 
@@ -317,31 +488,35 @@ function TeacherManagement() {
         {/* TEACHER TABLE */}
         <div className="admin-teachers-table-wrapper">
           <table className="admin-teachers-table">
+
             <thead>
               <tr>
                 <th>Teacher</th>
-                <th>Teacher ID</th>
-                <th>Subject</th>
-                <th>Assigned Classes</th>
-                <th>Date Added</th>
+                <th>School</th>
+                <th>Position</th>
+                <th>Date Applied</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
 
             <tbody>
-              {filteredTeachers.length > 0 ? (
+
+              {loading ? (
+                <tr>
+                  <td colSpan="6" className="admin-teachers-empty">
+                    <LoaderCircle className="admin-teachers-spinner" size={22} />
+                    <span>Loading teacher applications...</span>
+                  </td>
+                </tr>
+              ) : filteredTeachers.length > 0 ? (
                 filteredTeachers.map((teacher) => (
                   <tr key={teacher.id}>
+
                     <td>
                       <div className="admin-teacher-name-cell">
                         <div className="admin-teacher-avatar">
-                          {teacher.name
-                            .split(" ")
-                            .map((part) => part[0])
-                            .slice(0, 2)
-                            .join("")
-                            .toUpperCase()}
+                          {getInitials(teacher.name)}
                         </div>
 
                         <div>
@@ -351,297 +526,277 @@ function TeacherManagement() {
                       </div>
                     </td>
 
-                    <td>{teacher.id}</td>
-                    <td>{teacher.subject}</td>
-                    <td>{teacher.classes}</td>
+                    <td>{teacher.schoolName || "Not provided"}</td>
+
+                    <td>{teacher.position || "Not provided"}</td>
+
                     <td>{teacher.dateAdded}</td>
 
                     <td>
                       <span
-                        className={`admin-teacher-status ${teacher.status.toLowerCase()}`}
+                        className={`admin-teacher-status ${teacher.status}`}
                       >
                         <span></span>
-                        {teacher.status}
+                        {teacher.status === "active"
+                          ? "Approved"
+                          : teacher.status.charAt(0).toUpperCase() +
+                            teacher.status.slice(1)}
                       </span>
                     </td>
 
                     <td>
                       <div className="admin-teacher-actions">
+
                         <button
-                          title="View Teacher"
+                          title="View Application"
                           onClick={() => setSelectedTeacher(teacher)}
                         >
                           <Eye size={16} />
                         </button>
 
-                        <button
-                          title="Edit Teacher"
-                          onClick={() => handleEditTeacher(teacher)}
-                        >
-                          <Edit size={16} />
-                        </button>
+                        {teacher.status === "pending" && (
+                          <>
+                            <button
+                              title="Approve Application"
+                              className="approve"
+                              disabled={processing}
+                              onClick={() => handleApproveTeacher(teacher)}
+                            >
+                              {processingUid === teacher.id ? (
+                                <LoaderCircle size={16} className="admin-teachers-spinner" />
+                              ) : (
+                                <CheckCircle size={16} />
+                              )}
+                            </button>
 
-                        <button
-                          title="Delete Teacher"
-                          className="delete"
-                          onClick={() => setTeacherToDelete(teacher)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                            <button
+                              title="Reject Application"
+                              className="delete"
+                              disabled={processing}
+                              onClick={() => openRejectModal(teacher)}
+                            >
+                              <XCircle size={16} />
+                            </button>
+                          </>
+                        )}
+
                       </div>
                     </td>
+
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="7" className="admin-teachers-empty">
-                    No teacher records found. Try another search or filter.
+                  <td colSpan="6" className="admin-teachers-empty">
+                    {error
+                      ? "Teacher records could not be loaded."
+                      : "No teacher records found. Try another search or filter."}
                   </td>
                 </tr>
               )}
+
             </tbody>
           </table>
         </div>
 
       </div>
 
-      {/* ADD / EDIT TEACHER MODAL */}
-      {showFormModal && (
-        <div className="admin-teachers-modal-overlay">
-          <div className="admin-teachers-modal">
-
-            <div className="admin-teachers-modal-header">
-              <div>
-                <h2>
-                  {editingTeacher ? "Edit Teacher" : "Add New Teacher"}
-                </h2>
-                <p>
-                  Enter the teacher's account and professional information.
-                </p>
-              </div>
-
-              <button onClick={closeFormModal}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveTeacher}>
-              <div className="admin-teachers-modal-body">
-
-                <div className="admin-teachers-form-group">
-                  <label>Full Name</label>
-                  <input
-                    type="text"
-                    name="name"
-                    placeholder="Enter teacher's full name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-
-                <div className="admin-teachers-form-group">
-                  <label>Email Address</label>
-                  <input
-                    type="email"
-                    name="email"
-                    placeholder="Enter teacher's email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-
-                <div className="admin-teachers-form-group">
-                  <label>Assigned Subject</label>
-                  <select
-                    name="subject"
-                    value={formData.subject}
-                    onChange={handleInputChange}
-                  >
-                    <option value="English">English</option>
-                    <option value="Reading">Reading</option>
-                    <option value="Grammar">Grammar</option>
-                    <option value="Writing">Writing</option>
-                  </select>
-                </div>
-
-                <div className="admin-teachers-form-row">
-
-                  <div className="admin-teachers-form-group">
-                    <label>Assigned Classes</label>
-                    <input
-                      type="number"
-                      name="classes"
-                      min="0"
-                      value={formData.classes}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  <div className="admin-teachers-form-group">
-                    <label>Account Status</label>
-                    <select
-                      name="status"
-                      value={formData.status}
-                      onChange={handleInputChange}
-                    >
-                      <option value="Active">Active</option>
-                      <option value="Inactive">Inactive</option>
-                    </select>
-                  </div>
-
-                </div>
-
-                <div className="admin-teachers-notice">
-                  Teacher account authentication and permanent database
-                  storage will be connected during backend integration.
-                </div>
-
-              </div>
-
-              <div className="admin-teachers-modal-footer">
-                <button
-                  type="button"
-                  className="admin-teachers-cancel-btn"
-                  onClick={closeFormModal}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="admin-teachers-save-btn"
-                >
-                  {editingTeacher ? "Save Changes" : "Add Teacher"}
-                </button>
-              </div>
-            </form>
-
-          </div>
-        </div>
-      )}
-
-      {/* VIEW TEACHER MODAL */}
+      {/* VIEW TEACHER DETAILS MODAL */}
       {selectedTeacher && (
         <div
           className="admin-teachers-modal-overlay"
-          onClick={() => setSelectedTeacher(null)}
+          onClick={closeDetailsModal}
         >
           <div
             className="admin-teachers-modal"
             onClick={(event) => event.stopPropagation()}
           >
+
             <div className="admin-teachers-modal-header">
               <div>
-                <h2>Teacher Details</h2>
-                <p>Teacher account and assignment information.</p>
+                <h2>Teacher Application Details</h2>
+                <p>Review the submitted teacher information.</p>
               </div>
 
-              <button onClick={() => setSelectedTeacher(null)}>
+              <button onClick={closeDetailsModal}>
                 <X size={20} />
               </button>
             </div>
 
             <div className="admin-teacher-details">
+
               <div className="admin-teacher-details-avatar">
-                {selectedTeacher.name
-                  .split(" ")
-                  .map((part) => part[0])
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase()}
+                {getInitials(selectedTeacher.name)}
               </div>
 
               <h3>{selectedTeacher.name}</h3>
               <p>{selectedTeacher.email}</p>
 
               <div className="admin-teacher-details-grid">
+
                 <div>
-                  <span>Teacher ID</span>
+                  <span>Account ID</span>
                   <strong>{selectedTeacher.id}</strong>
                 </div>
 
                 <div>
-                  <span>Assigned Subject</span>
-                  <strong>{selectedTeacher.subject}</strong>
-                </div>
-
-                <div>
-                  <span>Assigned Classes</span>
-                  <strong>{selectedTeacher.classes}</strong>
-                </div>
-
-                <div>
                   <span>Account Status</span>
-                  <strong>{selectedTeacher.status}</strong>
+                  <strong className={`detail-status ${selectedTeacher.status}`}>
+                    {selectedTeacher.status === "active"
+                      ? "Approved"
+                      : selectedTeacher.status}
+                  </strong>
                 </div>
 
                 <div>
-                  <span>Date Added</span>
+                  <span>School Name</span>
+                  <strong>{selectedTeacher.schoolName || "Not provided"}</strong>
+                </div>
+
+                <div>
+                  <span>Teaching Position</span>
+                  <strong>{selectedTeacher.position || "Not provided"}</strong>
+                </div>
+
+                <div>
+                  <span>Date Applied</span>
                   <strong>{selectedTeacher.dateAdded}</strong>
                 </div>
+
+                {selectedTeacher.reviewedAt && (
+                  <div>
+                    <span>Date Reviewed</span>
+                    <strong>{formatDate(selectedTeacher.reviewedAt)}</strong>
+                  </div>
+                )}
+
+                {selectedTeacher.rejectionReason && (
+                  <div className="detail-full-width">
+                    <span>Rejection Reason</span>
+                    <strong>{selectedTeacher.rejectionReason}</strong>
+                  </div>
+                )}
+
               </div>
 
-              <div className="admin-teacher-details-actions">
-                <button
-                  className="admin-teachers-cancel-btn"
-                  onClick={() => setSelectedTeacher(null)}
-                >
-                  Close
-                </button>
+              {selectedTeacher.status === "pending" && (
+                <div className="admin-teacher-details-actions">
 
-                <button
-                  className="admin-teachers-save-btn"
-                  onClick={() => handleEditTeacher(selectedTeacher)}
-                >
-                  <Edit size={15} />
-                  Edit Teacher
-                </button>
-              </div>
+                  <button
+                    className="admin-teachers-cancel-btn"
+                    onClick={() => openRejectModal(selectedTeacher)}
+                    disabled={processing}
+                  >
+                    <XCircle size={15} />
+                    Reject
+                  </button>
+
+                  <button
+                    className="admin-teachers-save-btn"
+                    onClick={() => handleApproveTeacher(selectedTeacher)}
+                    disabled={processing}
+                  >
+                    <CheckCircle size={15} />
+                    Approve Teacher
+                  </button>
+
+                </div>
+              )}
+
             </div>
           </div>
         </div>
       )}
 
-      {/* DELETE CONFIRMATION */}
-      {teacherToDelete && (
+      {/* REJECTION MODAL */}
+      {teacherToReject && (
         <div
           className="admin-teachers-modal-overlay"
-          onClick={() => setTeacherToDelete(null)}
+          onClick={closeRejectModal}
         >
           <div
-            className="admin-teachers-confirm-modal"
+            className="admin-teachers-modal admin-teachers-reject-modal"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="admin-teachers-delete-icon">
-              <Trash2 size={23} />
-            </div>
 
-            <h2>Delete Teacher Record?</h2>
-
-            <p>
-              Are you sure you want to delete the record of{" "}
-              <strong>{teacherToDelete.name}</strong>? This action cannot
-              be undone.
-            </p>
-
-            <div className="admin-teachers-modal-footer">
-              <button
-                className="admin-teachers-cancel-btn"
-                onClick={() => setTeacherToDelete(null)}
-              >
-                Cancel
-              </button>
+            <div className="admin-teachers-modal-header">
+              <div>
+                <h2>Reject Teacher Application</h2>
+                <p>
+                  Provide a reason for rejecting this application.
+                </p>
+              </div>
 
               <button
-                className="admin-teachers-delete-btn"
-                onClick={handleDeleteTeacher}
+                onClick={closeRejectModal}
+                disabled={processing}
               >
-                Delete Teacher
+                <X size={20} />
               </button>
             </div>
+
+            <form onSubmit={handleRejectTeacher}>
+
+              <div className="admin-teachers-modal-body">
+
+                <div className="admin-teachers-reject-applicant">
+                  <strong>{teacherToReject.name}</strong>
+                  <span>{teacherToReject.email}</span>
+                </div>
+
+                <div className="admin-teachers-form-group">
+                  <label htmlFor="rejectionReason">
+                    Reason for Rejection
+                  </label>
+
+                  <textarea
+                    id="rejectionReason"
+                    rows="4"
+                    maxLength="500"
+                    placeholder="Explain why this application is being rejected..."
+                    value={rejectionReason}
+                    onChange={(event) => setRejectionReason(event.target.value)}
+                    required
+                  />
+
+                  <small>{rejectionReason.length}/500 characters</small>
+                </div>
+
+              </div>
+
+              <div className="admin-teachers-modal-footer">
+
+                <button
+                  type="button"
+                  className="admin-teachers-cancel-btn"
+                  onClick={closeRejectModal}
+                  disabled={processing}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="admin-teachers-delete-btn"
+                  disabled={processing || !rejectionReason.trim()}
+                >
+                  {processing ? (
+                    <>
+                      <LoaderCircle size={16} className="admin-teachers-spinner" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <XCircle size={16} />
+                      Confirm Rejection
+                    </>
+                  )}
+                </button>
+
+              </div>
+
+            </form>
+
           </div>
         </div>
       )}

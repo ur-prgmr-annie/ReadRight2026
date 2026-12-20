@@ -352,3 +352,70 @@
     font-size: 10px;
   }
 }
+
+/* ========================================
+   REGISTRATION OPTIONS
+======================================== */
+
+.student-login-register {
+  margin-top: 25px;
+  text-align: center;
+}
+
+.student-login-register > p {
+  margin: 0 0 11px;
+  color: #718096;
+  font-size: 13px;
+}
+
+.login-register-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  font-size: 12px;
+}
+
+.login-register-links a {
+  color: #d96b27;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.login-register-links a:hover {
+  color: #17365d;
+  text-decoration: underline;
+}
+
+.login-register-links span {
+  color: #a0acb9;
+}
+
+/* TEACHER APPROVAL NOTE */
+
+.login-teacher-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 20px;
+  padding: 12px;
+  background: #edf5fc;
+  border: 1px solid #d8e9f7;
+  border-radius: 9px;
+}
+
+.login-teacher-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #245a81;
+}
+
+.login-teacher-note p {
+  margin: 0;
+  color: #526b82;
+  font-size: 11px;
+  line-height: 1.6;
+}

@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
   BookOpen,
   Mail,
@@ -58,7 +59,6 @@ function StudentLogin() {
         formData.password
       );
 
-      // Redirect according to the verified Firestore role.
       const roleRoutes = {
         student: "/student/dashboard",
         teacher: "/teacher/dashboard",
@@ -103,7 +103,9 @@ function StudentLogin() {
           break;
 
         default:
-          setError(err.message || "Unable to log in. Please try again.");
+          setError(
+            err.message || "Unable to log in. Please try again."
+          );
       }
 
     } finally {
@@ -232,6 +234,7 @@ function StudentLogin() {
               </div>
             </div>
 
+            {/* SIGN IN BUTTON */}
             <button
               type="submit"
               className="student-login-submit"
@@ -255,19 +258,36 @@ function StudentLogin() {
 
           </form>
 
-          {/* REGISTRATION */}
+          {/* REGISTRATION OPTIONS */}
           <div className="student-login-register">
-            Don't have an account?
-            <Link to="/register">Register as a Student</Link>
+            <p>Don't have an account yet?</p>
+
+            <div className="login-register-links">
+              <Link to="/register">
+                Register as Student
+              </Link>
+
+              <span>or</span>
+
+              <Link to="/teacher-register">
+                Register as Teacher
+              </Link>
+            </div>
           </div>
 
-          <p className="login-teacher-note">
-            Are you a teacher? Submit a teacher registration
-            application for administrator approval.
-          </p>
+          {/* TEACHER APPROVAL NOTE */}
+          <div className="login-teacher-note">
+            <Users size={16} />
+
+            <p>
+              Teacher accounts require administrator approval
+              before access to the Teacher Portal.
+            </p>
+          </div>
 
         </div>
 
+        {/* FOOTER */}
         <p className="student-login-footer">
           © 2026 ReadRight. All rights reserved.
         </p>
