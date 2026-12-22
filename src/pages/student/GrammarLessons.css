@@ -558,3 +558,34 @@
     flex-direction: column;
   }
 }
+
+/* DYNAMIC GRAMMAR LESSONS */
+
+.featured-lesson-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.featured-lesson-meta span {
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+}
+
+.grammar-empty button {
+  margin-top: 12px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #17365d;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grammar-lesson-card {
+  scroll-margin-top: 100px;
+}

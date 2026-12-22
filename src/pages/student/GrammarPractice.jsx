@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,377 +9,725 @@ import {
   Lightbulb,
   Trophy,
   RotateCcw,
-  BookOpen
+  BookOpen,
+  LoaderCircle,
+  AlertCircle,
+  Clock,
+  ClipboardList,
+  Search
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
+import {
+  saveGrammarPracticeAttempt
+} from "../../firebase/grammarPracticeService";
+
+import {
+  getPublishedGrammarPractices
+} from "../../firebase/grammarPracticeManagementService";
 
 import "./StudentDashboard.css";
 import "./GrammarPractice.css";
 
-const exercises = [
-  {
-    id: 1,
-    question: "She _____ to school every morning.",
-    options: ["walk", "walks", "walking", "walked"],
-    answer: 1,
-    explanation:
-      "The subject 'She' is singular, so the verb must be 'walks' in the simple present tense."
-  },
-  {
-    id: 2,
-    question: "The students _____ their assignments on time.",
-    options: ["submits", "submitting", "submit", "submission"],
-    answer: 2,
-    explanation:
-      "The subject 'students' is plural, so the correct verb is 'submit'."
-  },
-  {
-    id: 3,
-    question: "My brother and sister _____ very helpful.",
-    options: ["is", "are", "was", "be"],
-    answer: 1,
-    explanation:
-      "Two subjects joined by 'and' generally form a plural subject, so 'are' is correct."
-  },
-  {
-    id: 4,
-    question: "Each of the participants _____ a certificate.",
-    options: ["receive", "receiving", "receives", "have received"],
-    answer: 2,
-    explanation:
-      "'Each' is singular, so it takes the singular verb 'receives'."
-  },
-  {
-    id: 5,
-    question: "The teacher, together with her students, _____ preparing the activity.",
-    options: ["are", "were", "is", "have"],
-    answer: 2,
-    explanation:
-      "The main subject is 'teacher'. The phrase 'together with her students' does not change the subject's singular form."
-  }
-];
-
 function GrammarPractice() {
+  const navigate = useNavigate();
+
+  const [practices, setPractices] = useState([]);
+  const [selectedPractice, setSelectedPractice] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState({});
   const [checked, setChecked] = useState({});
   const [finished, setFinished] = useState(false);
 
-  const exercise = exercises[current];
-  const selectedAnswer = answers[exercise.id];
-  const isChecked = checked[exercise.id];
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
-  const correctCount = exercises.filter(
-    (item) => answers[item.id] === item.answer
-  ).length;
+  // =====================================
+  // LOAD PUBLISHED GRAMMAR PRACTICES
+  // =====================================
+
+  useEffect(() => {
+    loadPractices();
+  }, []);
+
+  const loadPractices = async () => {
+    try {
+      setLoading(true);
+      setLoadError("");
+
+      const result = await getPublishedGrammarPractices();
+
+      setPractices(result || []);
+    } catch (error) {
+      console.error("Load published grammar practices error:", error);
+
+      setLoadError(
+        error.message ||
+        "Unable to load grammar practice activities."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // =====================================
+  // SELECT PRACTICE
+  // =====================================
+
+  const openPractice = (practice) => {
+    setSelectedPractice(practice);
+    setCurrent(0);
+    setAnswers({});
+    setChecked({});
+    setFinished(false);
+    setSaveError("");
+  };
+
+  const backToPractices = () => {
+    setSelectedPractice(null);
+    setCurrent(0);
+    setAnswers({});
+    setChecked({});
+    setFinished(false);
+    setSaveError("");
+  };
+
+  // =====================================
+  // CURRENT QUESTION
+  // =====================================
+
+  const questions = selectedPractice?.questions || [];
+  const exercise = questions[current];
+
+  const selectedAnswer = answers[current];
+  const isChecked = checked[current];
+
+  // Supports correctAnswer stored as either
+  // an option string or an option index.
+  const getCorrectAnswerIndex = (question) => {
+    if (typeof question.correctAnswer === "number") {
+      return question.correctAnswer;
+    }
+
+    return question.options.indexOf(question.correctAnswer);
+  };
+
+  const correctCount = questions.filter((question, index) => {
+    return (
+      answers[index] === getCorrectAnswerIndex(question)
+    );
+  }).length;
 
   const answeredCount = Object.keys(answers).length;
-  const progress = (answeredCount / exercises.length) * 100;
+
+  const progress = questions.length
+    ? (answeredCount / questions.length) * 100
+    : 0;
+
+  const finalScore = questions.length
+    ? Math.round((correctCount / questions.length) * 100)
+    : 0;
+
+  // =====================================
+  // SELECT ANSWER
+  // =====================================
 
   const chooseAnswer = (index) => {
-    if (isChecked) return;
+    if (isChecked || saving) return;
 
     setAnswers((previous) => ({
       ...previous,
-      [exercise.id]: index
+      [current]: index
     }));
   };
 
+  // =====================================
+  // CHECK ANSWER
+  // =====================================
+
   const checkAnswer = () => {
-    if (selectedAnswer === undefined) return;
+    if (selectedAnswer === undefined || saving) return;
 
     setChecked((previous) => ({
       ...previous,
-      [exercise.id]: true
+      [current]: true
     }));
   };
 
-  const nextQuestion = () => {
-    if (current < exercises.length - 1) {
-      setCurrent((previous) => previous + 1);
-    } else {
+  // =====================================
+  // SAVE PRACTICE RESULT
+  // =====================================
+
+  const finishPractice = async () => {
+    if (saving) return;
+
+    setSaving(true);
+    setSaveError("");
+
+    try {
+      const attemptAnswers = questions.map((question, index) => {
+        const correctIndex = getCorrectAnswerIndex(question);
+        const selectedIndex = answers[index];
+
+        return {
+          questionId: index + 1,
+          question: question.question,
+          selectedAnswer: selectedIndex,
+          selectedOption: question.options[selectedIndex],
+          correctAnswer: correctIndex,
+          correctOption: question.options[correctIndex],
+          isCorrect: selectedIndex === correctIndex
+        };
+      });
+
+      await saveGrammarPracticeAttempt({
+        category: selectedPractice.category,
+        difficulty: selectedPractice.difficulty,
+        totalQuestions: questions.length,
+        correctAnswers: correctCount,
+        incorrectAnswers: questions.length - correctCount,
+        score: finalScore,
+        answers: attemptAnswers
+      });
+
       setFinished(true);
+    } catch (error) {
+      console.error("Save grammar practice error:", error);
+
+      setSaveError(
+        error.message ||
+        "Unable to save your practice result. Please try again."
+      );
+    } finally {
+      setSaving(false);
     }
   };
+
+  // =====================================
+  // NEXT QUESTION
+  // =====================================
+
+  const nextQuestion = () => {
+    if (saving) return;
+
+    if (current < questions.length - 1) {
+      setCurrent((previous) => previous + 1);
+    } else {
+      finishPractice();
+    }
+  };
+
+  // =====================================
+  // RESTART PRACTICE
+  // =====================================
 
   const restart = () => {
     setCurrent(0);
     setAnswers({});
     setChecked({});
     setFinished(false);
+    setSaving(false);
+    setSaveError("");
   };
+
+  // =====================================
+  // FILTER PUBLISHED PRACTICES
+  // =====================================
+
+  const filteredPractices = practices.filter((practice) => {
+    const search = searchTerm.toLowerCase();
+
+    return (
+      practice.title?.toLowerCase().includes(search) ||
+      practice.category?.toLowerCase().includes(search) ||
+      practice.description?.toLowerCase().includes(search)
+    );
+  });
 
   return (
     <div className="student-page">
+      <div className="grammar-practice-content">
 
-        <div className="grammar-practice-content">
+        {/* =====================================
+            PRACTICE LIST
+        ===================================== */}
 
-          <button className="practice-back" type="button">
-            <ArrowLeft size={16} />
-            Back to Grammar Lessons
-          </button>
+        {!selectedPractice ? (
+          <>
+            <button
+              className="practice-back"
+              type="button"
+              onClick={() => navigate("/student/grammar-lessons")}
+            >
+              <ArrowLeft size={16} />
+              Back to Grammar Lessons
+            </button>
 
-          {!finished ? (
-            <>
-              <section className="practice-header">
+            <section className="practice-header">
+              <div>
+                <span className="practice-eyebrow">
+                  GRAMMAR PRACTICE
+                </span>
+
+                <h1>Practice Your Grammar Skills</h1>
+
+                <p>
+                  Choose a grammar activity published by your teacher
+                  and test your understanding.
+                </p>
+              </div>
+
+              <div className="practice-info">
+                <ClipboardList size={21} />
+
                 <div>
-                  <span className="practice-eyebrow">GRAMMAR PRACTICE</span>
-                  <h1>Subject-Verb Agreement</h1>
-                  <p>
-                    Choose the correct verb to complete each sentence.
-                    Check your answer to see an explanation.
-                  </p>
+                  <strong>{practices.length} Activities</strong>
+                  <span>Available Practices</span>
                 </div>
+              </div>
+            </section>
 
-                <div className="practice-info">
-                  <GraduationCap size={21} />
-                  <div>
-                    <strong>5 Exercises</strong>
-                    <span>Beginner Level</span>
-                  </div>
-                </div>
-              </section>
+            <div className="grammar-practice-search">
+              <Search size={18} />
 
-              <section className="practice-progress-card">
-                <div className="practice-progress-heading">
-                  <div>
-                    <strong>Your Practice Progress</strong>
-                    <span>
-                      {answeredCount} of {exercises.length} answered
-                    </span>
-                  </div>
-                  <strong>{Math.round(progress)}%</strong>
-                </div>
+              <input
+                type="text"
+                placeholder="Search grammar activities..."
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
 
-                <div className="practice-progress-track">
-                  <div
-                    className="practice-progress-fill"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </section>
+            {loading ? (
+              <div className="practice-loading">
+                <LoaderCircle size={28} className="loading-spinner" />
+                <p>Loading grammar practice activities...</p>
+              </div>
+            ) : loadError ? (
+              <div className="practice-empty">
+                <AlertCircle size={30} />
+                <h3>Unable to Load Activities</h3>
+                <p>{loadError}</p>
 
-              <div className="practice-layout">
+                <button
+                  type="button"
+                  className="check-answer-button"
+                  onClick={loadPractices}
+                >
+                  Try Again
+                </button>
+              </div>
+            ) : filteredPractices.length === 0 ? (
+              <div className="practice-empty">
+                <BookOpen size={34} />
 
-                <section className="exercise-card">
-                  <div className="exercise-number">
-                    EXERCISE {current + 1} OF {exercises.length}
-                  </div>
+                <h3>
+                  {searchTerm
+                    ? "No Matching Activities"
+                    : "No Published Activities Yet"}
+                </h3>
 
-                  <h2>{exercise.question}</h2>
-
-                  <p className="exercise-instruction">
-                    Select one correct answer.
-                  </p>
-
-                  <div className="exercise-options">
-                    {exercise.options.map((option, index) => {
-                      const selected = selectedAnswer === index;
-                      const correct = exercise.answer === index;
-
-                      let className = "";
-
-                      if (selected) className += " selected";
-                      if (isChecked && correct) className += " correct";
-                      if (isChecked && selected && !correct) {
-                        className += " incorrect";
-                      }
-
-                      return (
-                        <button
-                          type="button"
-                          key={option}
-                          disabled={isChecked}
-                          className={`exercise-option${className}`}
-                          onClick={() => chooseAnswer(index)}
-                        >
-                          <span className="exercise-letter">
-                            {String.fromCharCode(65 + index)}
-                          </span>
-
-                          <span>{option}</span>
-
-                          {isChecked && correct && (
-                            <CheckCircle2 size={19} />
-                          )}
-
-                          {isChecked && selected && !correct && (
-                            <XCircle size={19} />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {isChecked && (
-                    <div
-                      className={`answer-feedback ${
-                        selectedAnswer === exercise.answer
-                          ? "feedback-correct"
-                          : "feedback-incorrect"
-                      }`}
-                    >
-                      <div className="feedback-title">
-                        {selectedAnswer === exercise.answer
-                          ? <CheckCircle2 size={19} />
-                          : <Lightbulb size={19} />
-                        }
-
-                        <strong>
-                          {selectedAnswer === exercise.answer
-                            ? "Excellent! Correct Answer."
-                            : "Not quite! Learn from this answer."}
-                        </strong>
-                      </div>
-
-                      <p>{exercise.explanation}</p>
+                <p>
+                  {searchTerm
+                    ? "Try searching with another title or category."
+                    : "Your teacher has not published any grammar practice activities yet. Please check again later."}
+                </p>
+              </div>
+            ) : (
+              <section className="published-practice-grid">
+                {filteredPractices.map((practice) => (
+                  <article
+                    className="published-practice-card"
+                    key={practice.id}
+                  >
+                    <div className="published-practice-icon">
+                      <BookOpen size={23} />
                     </div>
-                  )}
 
-                  <div className="exercise-actions">
-                    <button
-                      type="button"
-                      className="practice-previous"
-                      disabled={current === 0}
-                      onClick={() => setCurrent((previous) => previous - 1)}
-                    >
-                      <ArrowLeft size={16} />
-                      Previous
-                    </button>
+                    <span className="published-practice-category">
+                      {practice.category || "General Grammar"}
+                    </span>
 
-                    {!isChecked ? (
+                    <h2>{practice.title}</h2>
+
+                    <p className="published-practice-description">
+                      {practice.description ||
+                        "Improve your grammar skills through this practice activity."}
+                    </p>
+
+                    <div className="published-practice-details">
+                      <span>
+                        <GraduationCap size={15} />
+                        {practice.gradeLevel || "All Grades"}
+                      </span>
+
+                      <span>
+                        <ClipboardList size={15} />
+                        {practice.questions?.length || 0} Questions
+                      </span>
+
+                      <span>
+                        <Clock size={15} />
+                        {practice.duration || 0} Minutes
+                      </span>
+                    </div>
+
+                    <div className="published-practice-footer">
+                      <span className="practice-difficulty">
+                        {practice.difficulty || "Beginner"}
+                      </span>
+
                       <button
                         type="button"
-                        className="check-answer-button"
-                        disabled={selectedAnswer === undefined}
-                        onClick={checkAnswer}
+                        className="published-practice-button"
+                        onClick={() => openPractice(practice)}
                       >
-                        Check Answer
-                        <CheckCircle2 size={16} />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="practice-next"
-                        onClick={nextQuestion}
-                      >
-                        {current === exercises.length - 1
-                          ? "View Results"
-                          : "Next Exercise"}
+                        Start Practice
                         <ArrowRight size={16} />
                       </button>
-                    )}
-                  </div>
-                </section>
-
-                <aside className="practice-sidebar">
-                  <div className="exercise-overview">
-                    <h3>Exercise Overview</h3>
-                    <p>Track your answers as you practice.</p>
-
-                    <div className="exercise-number-list">
-                      {exercises.map((item, index) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`
-                            ${current === index ? "active" : ""}
-                            ${checked[item.id] ? "completed" : ""}
-                          `}
-                          onClick={() => setCurrent(index)}
-                        >
-                          <span>{index + 1}</span>
-                          <strong>
-                            Exercise {index + 1}
-                          </strong>
-                          {checked[item.id] && (
-                            <CheckCircle2 size={16} />
-                          )}
-                        </button>
-                      ))}
                     </div>
-                  </div>
+                  </article>
+                ))}
+              </section>
+            )}
+          </>
+        ) : !finished ? (
+          <>
+            {/* =====================================
+                ACTIVE PRACTICE
+            ===================================== */}
 
-                  <div className="practice-tip">
-                    <div>
-                      <Lightbulb size={19} />
-                      <strong>Grammar Tip</strong>
+            <button
+              className="practice-back"
+              type="button"
+              onClick={backToPractices}
+            >
+              <ArrowLeft size={16} />
+              Back to Grammar Activities
+            </button>
+
+            <section className="practice-header">
+              <div>
+                <span className="practice-eyebrow">
+                  GRAMMAR PRACTICE
+                </span>
+
+                <h1>{selectedPractice.title}</h1>
+
+                <p>
+                  {selectedPractice.instructions ||
+                    "Choose the correct answer for each question."}
+                </p>
+              </div>
+
+              <div className="practice-info">
+                <GraduationCap size={21} />
+
+                <div>
+                  <strong>{questions.length} Questions</strong>
+                  <span>{selectedPractice.difficulty} Level</span>
+                </div>
+              </div>
+            </section>
+
+            <section className="practice-progress-card">
+              <div className="practice-progress-heading">
+                <div>
+                  <strong>Your Practice Progress</strong>
+
+                  <span>
+                    {answeredCount} of {questions.length} answered
+                  </span>
+                </div>
+
+                <strong>{Math.round(progress)}%</strong>
+              </div>
+
+              <div className="practice-progress-track">
+                <div
+                  className="practice-progress-fill"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </section>
+
+            <div className="practice-layout">
+              <section className="exercise-card">
+                <div className="exercise-number">
+                  QUESTION {current + 1} OF {questions.length}
+                </div>
+
+                <h2>{exercise.question}</h2>
+
+                <p className="exercise-instruction">
+                  Select one correct answer.
+                </p>
+
+                <div className="exercise-options">
+                  {exercise.options.map((option, index) => {
+                    const selected = selectedAnswer === index;
+                    const correct =
+                      getCorrectAnswerIndex(exercise) === index;
+
+                    let className = "";
+
+                    if (selected) className += " selected";
+                    if (isChecked && correct) className += " correct";
+
+                    if (isChecked && selected && !correct) {
+                      className += " incorrect";
+                    }
+
+                    return (
+                      <button
+                        type="button"
+                        key={`${current}-${index}`}
+                        disabled={isChecked || saving}
+                        className={`exercise-option${className}`}
+                        onClick={() => chooseAnswer(index)}
+                      >
+                        <span className="exercise-letter">
+                          {String.fromCharCode(65 + index)}
+                        </span>
+
+                        <span>{option}</span>
+
+                        {isChecked && correct && (
+                          <CheckCircle2 size={19} />
+                        )}
+
+                        {isChecked && selected && !correct && (
+                          <XCircle size={19} />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {isChecked && (
+                  <div
+                    className={`answer-feedback ${
+                      selectedAnswer === getCorrectAnswerIndex(exercise)
+                        ? "feedback-correct"
+                        : "feedback-incorrect"
+                    }`}
+                  >
+                    <div className="feedback-title">
+                      {selectedAnswer === getCorrectAnswerIndex(exercise)
+                        ? <CheckCircle2 size={19} />
+                        : <Lightbulb size={19} />
+                      }
+
+                      <strong>
+                        {selectedAnswer === getCorrectAnswerIndex(exercise)
+                          ? "Excellent! Correct Answer."
+                          : "Not quite! Learn from this answer."}
+                      </strong>
                     </div>
 
                     <p>
-                      Always identify the subject of a sentence before
-                      choosing the correct verb. A singular subject
-                      generally takes a singular verb, while a plural
-                      subject takes a plural verb.
+                      {exercise.explanation ||
+                        "Review the correct answer and continue practicing."}
                     </p>
                   </div>
+                )}
 
-                  <div className="practice-score">
-                    <BookOpen size={19} />
-                    <div>
-                      <strong>{correctCount} Correct Answers</strong>
-                      <span>Keep practicing to improve!</span>
-                    </div>
+                {saveError && (
+                  <div className="practice-save-error">
+                    <AlertCircle size={18} />
+                    <span>{saveError}</span>
                   </div>
-                </aside>
-              </div>
-            </>
-          ) : (
-            <section className="practice-result">
-              <div className="practice-result-icon">
-                <Trophy size={38} />
-              </div>
+                )}
 
-              <span className="practice-eyebrow">PRACTICE COMPLETED</span>
-              <h1>Well Done!</h1>
-              <p>You have completed your grammar practice activity.</p>
+                <div className="exercise-actions">
+                  <button
+                    type="button"
+                    className="practice-previous"
+                    disabled={current === 0 || saving}
+                    onClick={() =>
+                      setCurrent((previous) => previous - 1)
+                    }
+                  >
+                    <ArrowLeft size={16} />
+                    Previous
+                  </button>
 
-              <div className="practice-result-score">
-                <span>Your Score</span>
-                <h2>{correctCount} / {exercises.length}</h2>
-                <strong>
-                  {Math.round((correctCount / exercises.length) * 100)}%
-                </strong>
-              </div>
+                  {!isChecked ? (
+                    <button
+                      type="button"
+                      className="check-answer-button"
+                      disabled={selectedAnswer === undefined || saving}
+                      onClick={checkAnswer}
+                    >
+                      Check Answer
+                      <CheckCircle2 size={16} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="practice-next"
+                      disabled={saving}
+                      onClick={nextQuestion}
+                    >
+                      {saving ? (
+                        <>
+                          <LoaderCircle size={16} />
+                          Saving Result...
+                        </>
+                      ) : current === questions.length - 1 ? (
+                        <>
+                          View Results
+                          <ArrowRight size={16} />
+                        </>
+                      ) : (
+                        <>
+                          Next Question
+                          <ArrowRight size={16} />
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </section>
 
-              <div className="practice-result-stats">
-                <div>
-                  <strong>{correctCount}</strong>
-                  <span>Correct</span>
+              <aside className="practice-sidebar">
+                <div className="exercise-overview">
+                  <h3>Question Overview</h3>
+
+                  <p>Track your answers as you practice.</p>
+
+                  <div className="exercise-number-list">
+                    {questions.map((question, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        className={`
+                          ${current === index ? "active" : ""}
+                          ${checked[index] ? "completed" : ""}
+                        `}
+                        onClick={() => {
+                          if (!saving) setCurrent(index);
+                        }}
+                        disabled={saving}
+                      >
+                        <span>{index + 1}</span>
+
+                        <strong>Question {index + 1}</strong>
+
+                        {checked[index] && (
+                          <CheckCircle2 size={16} />
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div>
-                  <strong>{exercises.length - correctCount}</strong>
-                  <span>Incorrect</span>
+                <div className="practice-tip">
+                  <div>
+                    <Lightbulb size={19} />
+                    <strong>Instructions</strong>
+                  </div>
+
+                  <p>
+                    {selectedPractice.instructions ||
+                      "Read each question carefully, choose your answer, and check it before moving to the next question."}
+                  </p>
                 </div>
 
-                <div>
-                  <strong>{answeredCount}</strong>
-                  <span>Attempted</span>
+                <div className="practice-score">
+                  <BookOpen size={19} />
+
+                  <div>
+                    <strong>{correctCount} Correct Answers</strong>
+                    <span>Keep practicing to improve!</span>
+                  </div>
                 </div>
+              </aside>
+            </div>
+          </>
+        ) : (
+          /* =====================================
+             PRACTICE RESULTS
+          ===================================== */
+
+          <section className="practice-result">
+            <div className="practice-result-icon">
+              <Trophy size={38} />
+            </div>
+
+            <span className="practice-eyebrow">
+              PRACTICE COMPLETED
+            </span>
+
+            <h1>Well Done!</h1>
+
+            <p>
+              You have completed "{selectedPractice.title}".
+              Your result has been saved.
+            </p>
+
+            <div className="practice-result-score">
+              <span>Your Score</span>
+
+              <h2>
+                {correctCount} / {questions.length}
+              </h2>
+
+              <strong>{finalScore}%</strong>
+            </div>
+
+            <div className="practice-result-stats">
+              <div>
+                <strong>{correctCount}</strong>
+                <span>Correct</span>
               </div>
 
-              <div className="practice-result-message">
-                {correctCount === exercises.length
-                  ? "Excellent work! You answered every question correctly."
-                  : "Keep practicing! Review the explanations and try again."}
+              <div>
+                <strong>{questions.length - correctCount}</strong>
+                <span>Incorrect</span>
               </div>
 
-              <button
-                type="button"
-                className="practice-restart"
-                onClick={restart}
-              >
-                <RotateCcw size={16} />
-                Practice Again
-              </button>
-            </section>
-          )}
+              <div>
+                <strong>{answeredCount}</strong>
+                <span>Attempted</span>
+              </div>
+            </div>
 
-          <footer className="dashboard-footer">
-            © 2026 ReadRight. READ. UNDERSTAND. WRITE. IMPROVE.
-          </footer>
-        </div>
+            <div className="practice-result-message">
+              {correctCount === questions.length
+                ? "Excellent work! You answered every question correctly."
+                : "Keep practicing! Review the explanations and try again."}
+            </div>
+
+            <button
+              type="button"
+              className="practice-restart"
+              onClick={restart}
+            >
+              <RotateCcw size={16} />
+              Practice Again
+            </button>
+
+            <button
+              type="button"
+              className="practice-back"
+              onClick={backToPractices}
+            >
+              <ArrowLeft size={16} />
+              Back to Grammar Activities
+            </button>
+          </section>
+        )}
+
+        <footer className="dashboard-footer">
+          © 2026 ReadRight. READ. UNDERSTAND. WRITE. IMPROVE.
+        </footer>
+      </div>
     </div>
   );
 }

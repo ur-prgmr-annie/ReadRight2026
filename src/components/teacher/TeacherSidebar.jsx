@@ -41,10 +41,15 @@ const teacherMenuItems = [
     path: "/teacher/reading-materials"
   },
   {
-    name: "Grammar Lessons",
-    icon: GraduationCap,
-    path: "/teacher/grammar-lessons"
-  },
+  name: "Grammar Lessons",
+  icon: GraduationCap,
+  path: "/teacher/grammar-lessons"
+},
+{
+  name: "Grammar Practice",
+  icon: ClipboardList,
+  path: "/teacher/grammar-practice"
+},
   {
     name: "Activities & Assessments",
     icon: ClipboardList,

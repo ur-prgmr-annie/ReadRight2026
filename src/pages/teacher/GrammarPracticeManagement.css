@@ -1,0 +1,961 @@
+
+/* =====================================
+   GRAMMAR PRACTICE MANAGEMENT
+===================================== */
+
+.grammar-practice-management {
+  width: 100%;
+  min-height: 100%;
+  padding: 28px;
+  color: #172033;
+  background: #f8fafc;
+}
+
+/* =====================================
+   PAGE HEADER
+===================================== */
+
+.grammar-practice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.grammar-practice-eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: #f28c28;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.grammar-practice-header h1 {
+  margin: 0;
+  color: #172033;
+  font-size: 28px;
+  font-weight: 750;
+}
+
+.grammar-practice-header p {
+  margin: 8px 0 0;
+  color: #718096;
+  font-size: 14px;
+}
+
+.grammar-practice-primary-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 43px;
+  padding: 0 19px;
+  border: none;
+  border-radius: 9px;
+  background: #f28c28;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.grammar-practice-primary-btn:hover {
+  background: #df7617;
+  transform: translateY(-1px);
+}
+
+.grammar-practice-primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* =====================================
+   ALERT MESSAGES
+===================================== */
+
+.grammar-practice-alert {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 15px;
+  margin-bottom: 20px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.grammar-practice-alert span {
+  flex: 1;
+}
+
+.grammar-practice-alert button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.grammar-practice-alert.success {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.grammar-practice-alert.error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+/* =====================================
+   STATISTICS
+===================================== */
+
+.grammar-practice-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 25px;
+}
+
+.grammar-practice-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 105px;
+  padding: 20px;
+  border: 1px solid #edf0f4;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+}
+
+.grammar-practice-stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 11px;
+}
+
+.grammar-practice-stat-icon.blue {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.grammar-practice-stat-icon.green {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.grammar-practice-stat-icon.orange {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.grammar-practice-stat-icon.purple {
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+
+.grammar-practice-stat-card span {
+  display: block;
+  margin-bottom: 5px;
+  color: #718096;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.grammar-practice-stat-card h2 {
+  margin: 0;
+  color: #172033;
+  font-size: 25px;
+  font-weight: 750;
+}
+
+/* =====================================
+   PRACTICE LIST
+===================================== */
+
+.grammar-practice-list-card {
+  overflow: hidden;
+  border: 1px solid #edf0f4;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+}
+
+.grammar-practice-list-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 21px 22px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.grammar-practice-list-heading h2 {
+  margin: 0;
+  color: #172033;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.grammar-practice-list-heading p {
+  margin: 6px 0 0;
+  color: #8490a3;
+  font-size: 12px;
+}
+
+/* =====================================
+   FILTERS
+===================================== */
+
+.grammar-practice-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 22px;
+}
+
+.grammar-practice-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 180px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #94a3b8;
+}
+
+.grammar-practice-search:focus-within {
+  border-color: #f28c28;
+  box-shadow: 0 0 0 3px rgba(242, 140, 40, 0.1);
+}
+
+.grammar-practice-search input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #172033;
+  font-size: 12px;
+}
+
+.grammar-practice-search input::placeholder {
+  color: #a0aabb;
+}
+
+.grammar-practice-filters select {
+  min-width: 145px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.grammar-practice-filters select:focus {
+  border-color: #f28c28;
+}
+
+/* =====================================
+   TABLE
+===================================== */
+
+.grammar-practice-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.grammar-practice-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.grammar-practice-table thead {
+  background: #f8fafc;
+}
+
+.grammar-practice-table th {
+  padding: 14px 17px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.grammar-practice-table td {
+  padding: 15px 17px;
+  border-top: 1px solid #f0f2f5;
+  color: #475569;
+  font-size: 12px;
+}
+
+.grammar-practice-table tbody tr:hover {
+  background: #fcfcfd;
+}
+
+.grammar-practice-title-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 190px;
+  white-space: normal;
+}
+
+.grammar-practice-title-cell strong {
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.grammar-practice-title-cell span {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* =====================================
+   STATUS
+===================================== */
+
+.grammar-practice-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.grammar-practice-status.published {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.grammar-practice-status.draft {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.grammar-practice-status.archived {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+/* =====================================
+   TABLE ACTIONS
+===================================== */
+
+.grammar-practice-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.grammar-practice-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 31px;
+  border: none;
+  border-radius: 7px;
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.grammar-practice-actions button:hover {
+  background: #e2e8f0;
+  color: #172033;
+}
+
+.grammar-practice-actions button.delete:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* =====================================
+   EMPTY STATE
+===================================== */
+
+.grammar-practice-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 35px 20px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.grammar-practice-empty h3 {
+  margin: 14px 0 5px;
+  color: #334155;
+  font-size: 15px;
+}
+
+.grammar-practice-empty p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+/* =====================================
+   MODAL
+===================================== */
+
+.grammar-practice-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.grammar-practice-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 850px;
+  max-height: 92vh;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
+}
+
+.grammar-practice-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 22px 25px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.grammar-practice-modal-header h2 {
+  margin: 0;
+  color: #172033;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.grammar-practice-modal-header p {
+  margin: 6px 0 0;
+  color: #8490a3;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.grammar-practice-modal-header > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.grammar-practice-modal-header > button:hover {
+  background: #e2e8f0;
+  color: #172033;
+}
+
+.grammar-practice-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 22px 25px;
+}
+
+.grammar-practice-form-section {
+  margin-bottom: 28px;
+}
+
+.grammar-practice-form-section h3 {
+  margin: 0 0 17px;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.grammar-practice-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grammar-practice-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.grammar-practice-field.full {
+  grid-column: 1 / -1;
+}
+
+.grammar-practice-field label,
+.grammar-practice-options-label {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.grammar-practice-field input,
+.grammar-practice-field select,
+.grammar-practice-field textarea,
+.grammar-practice-option-row > input {
+  width: 100%;
+  min-height: 41px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.grammar-practice-field input:focus,
+.grammar-practice-field select:focus,
+.grammar-practice-field textarea:focus,
+.grammar-practice-option-row > input:focus {
+  border-color: #f28c28;
+  box-shadow: 0 0 0 3px rgba(242, 140, 40, 0.09);
+}
+
+.grammar-practice-field input::placeholder,
+.grammar-practice-field textarea::placeholder,
+.grammar-practice-option-row > input::placeholder {
+  color: #a0aabb;
+}
+
+/* =====================================
+   QUESTION SECTION
+===================================== */
+
+.grammar-practice-question-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.grammar-practice-question-heading h3 {
+  margin: 0;
+}
+
+.grammar-practice-question-heading p {
+  margin: 5px 0 0;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.grammar-practice-add-question {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #ea580c;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.grammar-practice-add-question:hover {
+  background: #ffedd5;
+}
+
+.grammar-practice-question-card {
+  margin-bottom: 13px;
+  overflow: hidden;
+  border: 1px solid #e8edf3;
+  border-radius: 10px;
+}
+
+.grammar-practice-question-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 7px 13px;
+  background: #f8fafc;
+}
+
+.grammar-practice-question-card-heading > button:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  padding: 5px 0;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.grammar-practice-remove-question {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 12px;
+  border: none;
+  border-radius: 7px;
+  background: #fee2e2;
+  color: #dc2626;
+  cursor: pointer;
+}
+
+.grammar-practice-question-content {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 16px;
+}
+
+.grammar-practice-options-label {
+  margin-bottom: -7px;
+}
+
+.grammar-practice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grammar-practice-option-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.grammar-practice-option-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.grammar-practice-option-row > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.grammar-practice-correct-option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  color: #64748b;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.grammar-practice-correct-option input {
+  accent-color: #16a34a;
+  cursor: pointer;
+}
+
+/* =====================================
+   MODAL FOOTER
+===================================== */
+
+.grammar-practice-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 17px 25px;
+  border-top: 1px solid #edf0f4;
+  background: #ffffff;
+}
+
+.grammar-practice-cancel-btn,
+.grammar-practice-draft-btn {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.grammar-practice-cancel-btn:hover {
+  background: #f8fafc;
+}
+
+.grammar-practice-draft-btn {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.grammar-practice-draft-btn:hover {
+  background: #ffedd5;
+}
+
+.grammar-practice-cancel-btn:disabled,
+.grammar-practice-draft-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   PREVIEW
+===================================== */
+
+.grammar-practice-preview-modal {
+  max-width: 760px;
+}
+
+.grammar-practice-preview-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 15px 25px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.grammar-practice-preview-details span {
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.grammar-practice-preview-instructions {
+  margin: 20px 25px 0;
+  padding: 14px;
+  border: 1px solid #fed7aa;
+  border-radius: 9px;
+  background: #fff7ed;
+}
+
+.grammar-practice-preview-instructions strong {
+  color: #c2410c;
+  font-size: 12px;
+}
+
+.grammar-practice-preview-instructions p {
+  margin: 7px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.grammar-practice-preview-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 20px 25px;
+  overflow-y: auto;
+}
+
+.grammar-practice-preview-question {
+  padding: 16px;
+  border: 1px solid #e8edf3;
+  border-radius: 10px;
+}
+
+.grammar-practice-preview-question > strong {
+  display: block;
+  margin-bottom: 13px;
+  color: #1e293b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.grammar-practice-preview-option {
+  display: flex;
+  gap: 9px;
+  margin: 8px 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.grammar-practice-preview-option span {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.grammar-practice-preview-answer {
+  margin-top: 14px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  background: #f0fdf4;
+  color: #15803d;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.grammar-practice-preview-explanation {
+  margin: 9px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 1100px) {
+  .grammar-practice-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .grammar-practice-management {
+    padding: 18px;
+  }
+
+  .grammar-practice-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .grammar-practice-header h1 {
+    font-size: 23px;
+  }
+
+  .grammar-practice-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .grammar-practice-search,
+  .grammar-practice-filters select {
+    width: 100%;
+  }
+
+  .grammar-practice-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .grammar-practice-field.full {
+    grid-column: auto;
+  }
+
+  .grammar-practice-modal-overlay {
+    padding: 10px;
+  }
+
+  .grammar-practice-modal {
+    max-height: 95vh;
+  }
+
+  .grammar-practice-modal-header,
+  .grammar-practice-modal-body {
+    padding: 17px;
+  }
+
+  .grammar-practice-modal-footer {
+    padding: 14px 17px;
+  }
+
+  .grammar-practice-preview-instructions {
+    margin-right: 17px;
+    margin-left: 17px;
+  }
+
+  .grammar-practice-preview-questions {
+    padding: 17px;
+  }
+}
+
+@media (max-width: 480px) {
+  .grammar-practice-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .grammar-practice-stat-card {
+    min-height: 85px;
+  }
+
+  .grammar-practice-question-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .grammar-practice-option-row {
+    flex-wrap: wrap;
+  }
+
+  .grammar-practice-option-row > input {
+    flex-basis: calc(100% - 45px);
+  }
+
+  .grammar-practice-correct-option {
+    margin-left: 37px;
+  }
+
+  .grammar-practice-modal-footer {
+    justify-content: stretch;
+  }
+
+  .grammar-practice-modal-footer button {
+    flex: 1;
+  }
+}

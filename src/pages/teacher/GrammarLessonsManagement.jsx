@@ -1,106 +1,128 @@
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../../context/AuthContext";
+import {
+  getTeacherGrammarLessons,
+  createGrammarLesson,
+} from "../../firebase/grammarLessonService";
 import "./GrammarLessonsManagement.css";
 
+const INITIAL_FORM = {
+  title: "",
+  category: "",
+  gradeLevel: "",
+  difficulty: "beginner",
+  duration: "30",
+  description: "",
+  content: "",
+};
+
+function formatDate(timestamp) {
+  if (!timestamp) return "Not available";
+
+  const date =
+    typeof timestamp.toDate === "function"
+      ? timestamp.toDate()
+      : new Date(timestamp);
+
+  if (Number.isNaN(date.getTime())) return "Not available";
+
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+function formatStatus(status) {
+  if (!status) return "Draft";
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 function GrammarLessonsManagement() {
-  const [lessons] = useState([
-    {
-      id: "GR-001",
-      title: "Parts of Speech",
-      category: "Grammar Fundamentals",
-      grade: "Grade 7",
-      level: "Beginner",
-      duration: "30 minutes",
-      date: "December 2, 2026",
-      status: "Published",
-      description:
-        "Learn the eight parts of speech and understand how they function in sentences.",
-      content:
-        "The eight parts of speech are noun, pronoun, verb, adjective, adverb, preposition, conjunction, and interjection. Each has a specific role in forming meaningful sentences.",
-    },
-    {
-      id: "GR-002",
-      title: "Subject-Verb Agreement",
-      category: "Sentence Structure",
-      grade: "Grade 7",
-      level: "Beginner",
-      duration: "35 minutes",
-      date: "December 3, 2026",
-      status: "Published",
-      description:
-        "Understand how subjects and verbs must agree in number and person.",
-      content:
-        "Subject-verb agreement means that the subject and verb in a sentence must agree. Singular subjects generally use singular verbs, while plural subjects use plural verbs. Example: She writes every day. They write every day.",
-    },
-    {
-      id: "GR-003",
-      title: "Verb Tenses",
-      category: "Verb Usage",
-      grade: "Grade 8",
-      level: "Intermediate",
-      duration: "40 minutes",
-      date: "December 4, 2026",
-      status: "Published",
-      description:
-        "Explore the present, past, and future tenses and their correct usage.",
-      content:
-        "Verb tenses show when an action takes place. The present tense describes current actions, the past tense describes completed actions, and the future tense describes actions that will happen.",
-    },
-    {
-      id: "GR-004",
-      title: "Types of Sentences",
-      category: "Sentence Structure",
-      grade: "Grade 8",
-      level: "Intermediate",
-      duration: "30 minutes",
-      date: "December 5, 2026",
-      status: "Published",
-      description:
-        "Identify declarative, interrogative, imperative, and exclamatory sentences.",
-      content:
-        "There are four common types of sentences. Declarative sentences make statements. Interrogative sentences ask questions. Imperative sentences give commands or requests. Exclamatory sentences express strong emotions.",
-    },
-    {
-      id: "GR-005",
-      title: "Active and Passive Voice",
-      category: "Verb Usage",
-      grade: "Grade 9",
-      level: "Advanced",
-      duration: "45 minutes",
-      date: "December 6, 2026",
-      status: "Published",
-      description:
-        "Learn the differences between active and passive voice and when to use them.",
-      content:
-        "In active voice, the subject performs the action. In passive voice, the subject receives the action. Example: Active: The student completed the task. Passive: The task was completed by the student.",
-    },
-    {
-      id: "GR-006",
-      title: "Complex Sentence Construction",
-      category: "Sentence Structure",
-      grade: "Grade 10",
-      level: "Advanced",
-      duration: "45 minutes",
-      date: "December 7, 2026",
-      status: "Draft",
-      description:
-        "Develop skills in constructing complex sentences using independent and dependent clauses.",
-      content:
-        "A complex sentence contains one independent clause and at least one dependent clause. Subordinating conjunctions such as because, although, when, and while can introduce dependent clauses.",
-    },
-  ]);
+  const { currentUser } = useAuth();
+
+  const [lessons, setLessons] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState("All Grades");
   const [categoryFilter, setCategoryFilter] = useState("All Categories");
   const [statusFilter, setStatusFilter] = useState("All Status");
+
   const [selectedLesson, setSelectedLesson] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [formError, setFormError] = useState("");
+
+  // =====================================
+  // LOAD TEACHER LESSONS
+  // =====================================
+
+  const loadLessons = async () => {
+    if (!currentUser?.uid) {
+      setLessons([]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const result = await getTeacherGrammarLessons(currentUser.uid);
+
+      const formattedLessons = result.map((lesson) => ({
+        ...lesson,
+        grade: lesson.gradeLevel,
+        level: lesson.difficulty
+          ? lesson.difficulty.charAt(0).toUpperCase() +
+            lesson.difficulty.slice(1)
+          : "Beginner",
+        duration: `${lesson.duration} minutes`,
+        date: formatDate(lesson.createdAt),
+        status: formatStatus(lesson.status),
+      }));
+
+      setLessons(formattedLessons);
+    } catch (err) {
+      console.error("Load grammar lessons error:", err);
+      setError(err.message || "Unable to load grammar lessons.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadLessons();
+  }, [currentUser?.uid]);
+
+  // =====================================
+  // CATEGORY OPTIONS
+  // =====================================
+
+  const categories = useMemo(() => {
+    return [
+      ...new Set(
+        lessons.map((lesson) => lesson.category).filter(Boolean)
+      ),
+    ].sort();
+  }, [lessons]);
+
+  // =====================================
+  // SEARCH AND FILTER
+  // =====================================
 
   const filteredLessons = lessons.filter((lesson) => {
+    const searchValue = search.toLowerCase();
+
     const matchesSearch =
-      lesson.title.toLowerCase().includes(search.toLowerCase()) ||
-      lesson.description.toLowerCase().includes(search.toLowerCase()) ||
-      lesson.id.toLowerCase().includes(search.toLowerCase());
+      lesson.title?.toLowerCase().includes(searchValue) ||
+      lesson.description?.toLowerCase().includes(searchValue) ||
+      lesson.id?.toLowerCase().includes(searchValue);
 
     const matchesGrade =
       gradeFilter === "All Grades" || lesson.grade === gradeFilter;
@@ -120,6 +142,10 @@ function GrammarLessonsManagement() {
     );
   });
 
+  // =====================================
+  // STATISTICS
+  // =====================================
+
   const publishedCount = lessons.filter(
     (lesson) => lesson.status === "Published"
   ).length;
@@ -128,8 +154,98 @@ function GrammarLessonsManagement() {
     (lesson) => lesson.status === "Draft"
   ).length;
 
+  // =====================================
+  // FORM HANDLERS
+  // =====================================
+
+  const handleFormChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const openCreateModal = () => {
+    setFormData(INITIAL_FORM);
+    setFormError("");
+    setSuccess("");
+    setShowCreateModal(true);
+  };
+
+  const closeCreateModal = () => {
+    if (saving) return;
+
+    setShowCreateModal(false);
+    setFormData(INITIAL_FORM);
+    setFormError("");
+  };
+
+  // =====================================
+  // CREATE LESSON
+  // =====================================
+
+  const handleCreateLesson = async (status) => {
+    setFormError("");
+    setSuccess("");
+
+    if (!currentUser?.uid) {
+      setFormError("Your session has expired. Please log in again.");
+      return;
+    }
+
+    if (
+      !formData.title.trim() ||
+      !formData.category.trim() ||
+      !formData.gradeLevel ||
+      !formData.description.trim() ||
+      !formData.content.trim()
+    ) {
+      setFormError("Please complete all required fields.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(Number(formData.duration)) ||
+      Number(formData.duration) <= 0
+    ) {
+      setFormError("Please enter a valid lesson duration.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      await createGrammarLesson(currentUser.uid, {
+        ...formData,
+        duration: Number(formData.duration),
+        status,
+      });
+
+      setSuccess(
+        status === "published"
+          ? "Grammar lesson published successfully!"
+          : "Grammar lesson saved as draft successfully!"
+      );
+
+      setShowCreateModal(false);
+      setFormData(INITIAL_FORM);
+
+      await loadLessons();
+    } catch (err) {
+      console.error("Create grammar lesson error:", err);
+      setFormError(
+        err.message || "Unable to create grammar lesson. Please try again."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="grammar-management-page">
+      {/* PAGE HEADER */}
       <div className="grammar-management-header">
         <div>
           <span className="grammar-management-label">TEACHER PORTAL</span>
@@ -141,13 +257,17 @@ function GrammarLessonsManagement() {
 
         <button
           className="grammar-primary-btn"
-          onClick={() =>
-            alert("Create Grammar Lesson feature will be available soon.")
-          }
+          onClick={openCreateModal}
         >
           <span>+</span> Create Lesson
         </button>
       </div>
+
+      {success && (
+        <div className="grammar-success-message" role="status">
+          {success}
+        </div>
+      )}
 
       {/* STATISTICS */}
       <div className="grammar-stats-grid">
@@ -188,7 +308,7 @@ function GrammarLessonsManagement() {
         </div>
       </div>
 
-      {/* LESSON MANAGEMENT */}
+      {/* LESSON LIBRARY */}
       <div className="grammar-list-card">
         <div className="grammar-list-heading">
           <div>
@@ -201,7 +321,7 @@ function GrammarLessonsManagement() {
           </span>
         </div>
 
-        {/* SEARCH AND FILTERS */}
+        {/* FILTERS */}
         <div className="grammar-filter-toolbar">
           <div className="grammar-search-box">
             <span>⌕</span>
@@ -229,9 +349,9 @@ function GrammarLessonsManagement() {
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
             <option>All Categories</option>
-            <option>Grammar Fundamentals</option>
-            <option>Sentence Structure</option>
-            <option>Verb Usage</option>
+            {categories.map((category) => (
+              <option key={category}>{category}</option>
+            ))}
           </select>
 
           <select
@@ -241,10 +361,11 @@ function GrammarLessonsManagement() {
             <option>All Status</option>
             <option>Published</option>
             <option>Draft</option>
+            <option>Archived</option>
           </select>
         </div>
 
-        {/* LESSON TABLE */}
+        {/* TABLE */}
         <div className="grammar-table-wrapper">
           <table className="grammar-table">
             <thead>
@@ -259,7 +380,26 @@ function GrammarLessonsManagement() {
             </thead>
 
             <tbody>
-              {filteredLessons.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="6" className="grammar-empty-state">
+                    Loading grammar lessons...
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan="6" className="grammar-empty-state">
+                    {error}
+                    <br />
+                    <button
+                      className="grammar-view-btn"
+                      onClick={loadLessons}
+                    >
+                      Try Again
+                    </button>
+                  </td>
+                </tr>
+              ) : filteredLessons.length > 0 ? (
                 filteredLessons.map((lesson) => (
                   <tr key={lesson.id}>
                     <td>
@@ -267,7 +407,9 @@ function GrammarLessonsManagement() {
                         <div className="grammar-lesson-icon">Aa</div>
                         <div>
                           <strong>{lesson.title}</strong>
-                          <span>{lesson.id} · {lesson.level}</span>
+                          <span>
+                            {lesson.id} · {lesson.level}
+                          </span>
                         </div>
                       </div>
                     </td>
@@ -301,7 +443,9 @@ function GrammarLessonsManagement() {
               ) : (
                 <tr>
                   <td colSpan="6" className="grammar-empty-state">
-                    No grammar lessons found. Try changing your filters.
+                    {lessons.length === 0
+                      ? "You haven't created any grammar lessons yet."
+                      : "No grammar lessons found. Try changing your filters."}
                   </td>
                 </tr>
               )}
@@ -309,6 +453,183 @@ function GrammarLessonsManagement() {
           </table>
         </div>
       </div>
+
+      {/* CREATE LESSON MODAL */}
+      {showCreateModal && (
+        <div
+          className="grammar-modal-overlay"
+          onClick={closeCreateModal}
+        >
+          <div
+            className="grammar-preview-modal grammar-create-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="grammar-modal-header">
+              <div>
+                <span>TEACHER PORTAL</span>
+                <h2>Create Grammar Lesson</h2>
+              </div>
+
+              <button
+                onClick={closeCreateModal}
+                disabled={saving}
+              >
+                ×
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCreateLesson("published");
+              }}
+            >
+              <div className="grammar-create-form">
+                {formError && (
+                  <div className="grammar-form-error" role="alert">
+                    {formError}
+                  </div>
+                )}
+
+                <div className="grammar-form-group">
+                  <label htmlFor="grammar-title">Lesson Title *</label>
+                  <input
+                    id="grammar-title"
+                    name="title"
+                    type="text"
+                    placeholder="Enter lesson title"
+                    value={formData.title}
+                    onChange={handleFormChange}
+                    maxLength={120}
+                    required
+                  />
+                </div>
+
+                <div className="grammar-form-row">
+                  <div className="grammar-form-group">
+                    <label htmlFor="grammar-category">Category *</label>
+                    <input
+                      id="grammar-category"
+                      name="category"
+                      type="text"
+                      placeholder="e.g. Sentence Structure"
+                      value={formData.category}
+                      onChange={handleFormChange}
+                      maxLength={80}
+                      required
+                    />
+                  </div>
+
+                  <div className="grammar-form-group">
+                    <label htmlFor="grammar-grade">Grade Level *</label>
+                    <select
+                      id="grammar-grade"
+                      name="gradeLevel"
+                      value={formData.gradeLevel}
+                      onChange={handleFormChange}
+                      required
+                    >
+                      <option value="">Select grade</option>
+                      <option value="Grade 7">Grade 7</option>
+                      <option value="Grade 8">Grade 8</option>
+                      <option value="Grade 9">Grade 9</option>
+                      <option value="Grade 10">Grade 10</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grammar-form-row">
+                  <div className="grammar-form-group">
+                    <label htmlFor="grammar-difficulty">
+                      Difficulty Level *
+                    </label>
+                    <select
+                      id="grammar-difficulty"
+                      name="difficulty"
+                      value={formData.difficulty}
+                      onChange={handleFormChange}
+                      required
+                    >
+                      <option value="beginner">Beginner</option>
+                      <option value="intermediate">Intermediate</option>
+                      <option value="advanced">Advanced</option>
+                    </select>
+                  </div>
+
+                  <div className="grammar-form-group">
+                    <label htmlFor="grammar-duration">
+                      Duration (minutes) *
+                    </label>
+                    <input
+                      id="grammar-duration"
+                      name="duration"
+                      type="number"
+                      min="1"
+                      max="600"
+                      value={formData.duration}
+                      onChange={handleFormChange}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grammar-form-group">
+                  <label htmlFor="grammar-description">
+                    Lesson Description *
+                  </label>
+                  <textarea
+                    id="grammar-description"
+                    name="description"
+                    placeholder="Provide a short overview of this lesson..."
+                    value={formData.description}
+                    onChange={handleFormChange}
+                    rows={3}
+                    maxLength={500}
+                    required
+                  />
+                </div>
+
+                <div className="grammar-form-group">
+                  <label htmlFor="grammar-content">Lesson Content *</label>
+                  <textarea
+                    id="grammar-content"
+                    name="content"
+                    placeholder="Write the complete grammar lesson here..."
+                    value={formData.content}
+                    onChange={handleFormChange}
+                    rows={7}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grammar-modal-footer grammar-create-footer">
+                <span className="grammar-required-note">
+                  * Required fields
+                </span>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateLesson("draft")}
+                    disabled={saving}
+                    className="grammar-save-draft-btn"
+                  >
+                    {saving ? "Saving..." : "Save as Draft"}
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={saving}
+                  >
+                    {saving ? "Publishing..." : "Publish Lesson"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* LESSON PREVIEW MODAL */}
       {selectedLesson && (
@@ -335,6 +656,7 @@ function GrammarLessonsManagement() {
               <span>{selectedLesson.category}</span>
               <span>{selectedLesson.level}</span>
               <span>{selectedLesson.duration}</span>
+
               <span
                 className={`grammar-status ${
                   selectedLesson.status === "Published"

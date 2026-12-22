@@ -610,3 +610,148 @@
     width: 100%;
   }
 }
+
+/* =====================================
+   CREATE GRAMMAR LESSON MODAL
+===================================== */
+
+.grammar-create-modal {
+  width: min(760px, 94%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.grammar-create-form {
+  padding: 24px;
+}
+
+.grammar-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+  flex: 1;
+  min-width: 0;
+}
+
+.grammar-form-group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #26384a;
+}
+
+.grammar-form-group input,
+.grammar-form-group select,
+.grammar-form-group textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #dce3eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #26384a;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.grammar-form-group input:focus,
+.grammar-form-group select:focus,
+.grammar-form-group textarea:focus {
+  border-color: #245a81;
+  box-shadow: 0 0 0 3px rgba(36, 90, 129, 0.1);
+}
+
+.grammar-form-group textarea {
+  resize: vertical;
+  min-height: 90px;
+  line-height: 1.6;
+}
+
+.grammar-form-row {
+  display: flex;
+  gap: 16px;
+}
+
+.grammar-form-error {
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  background: #fff0f0;
+  color: #bd3434;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.grammar-success-message {
+  padding: 13px 16px;
+  margin-bottom: 18px;
+  border: 1px solid #b9e4cc;
+  border-radius: 8px;
+  background: #edfaf2;
+  color: #247447;
+  font-size: 13px;
+}
+
+.grammar-create-footer {
+  padding: 18px 24px;
+  border-top: 1px solid #edf0f4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.grammar-create-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.grammar-required-note {
+  color: #788697;
+  font-size: 12px;
+}
+
+.grammar-create-footer button {
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #17365d;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grammar-create-footer .grammar-save-draft-btn {
+  background: #eef2f6;
+  color: #26384a;
+}
+
+.grammar-create-footer button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .grammar-form-row {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .grammar-create-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .grammar-create-footer > div {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .grammar-create-footer button {
+    width: 100%;
+  }
+}

@@ -29,6 +29,7 @@ import ReadingLibrary from "./pages/student/ReadingLibrary";
 import PassageViewer from "./pages/student/PassageViewer";
 import Comprehension from "./pages/student/Comprehension";
 import GrammarLessons from "./pages/student/GrammarLessons";
+import GrammarLessonViewer from "./pages/student/GrammarLessonViewer";
 import GrammarPractice from "./pages/student/GrammarPractice";
 import WritingWorkshop from "./pages/student/WritingWorkshop";
 import AILearningAssistant from "./pages/student/AILearningAssistant";
@@ -38,6 +39,7 @@ import StudentAchievements from "./pages/student/StudentAchievements";
 import StudentNotifications from "./pages/student/StudentNotifications";
 import StudentProfile from "./pages/student/StudentProfile";
 import StudentActivities from "./pages/student/StudentActivities";
+
 // =================================
 // TEACHER LAYOUT
 // =================================
@@ -55,6 +57,7 @@ import ReportsAnalytics from "./pages/teacher/ReportsAnalytics";
 import TeacherNotifications from "./pages/teacher/TeacherNotifications";
 import TeacherProfile from "./pages/teacher/TeacherProfile";
 import TeacherSettings from "./pages/teacher/TeacherSettings";
+import GrammarPracticeManagement from "./pages/teacher/GrammarPracticeManagement";
 
 // =================================
 // ADMIN LAYOUT
@@ -106,7 +109,13 @@ function App() {
               <Route path="reading-library" element={<ReadingLibrary />} />
               <Route path="passage" element={<PassageViewer />} />
               <Route path="comprehension" element={<Comprehension />} />
+
               <Route path="grammar-lessons" element={<GrammarLessons />} />
+              <Route
+                path="grammar-lessons/:lessonId"
+                element={<GrammarLessonViewer />}
+              />
+
               <Route path="grammar-practice" element={<GrammarPractice />} />
               <Route path="writing-workshop" element={<WritingWorkshop />} />
               <Route path="ai-assistant" element={<AILearningAssistant />} />
@@ -136,6 +145,8 @@ function App() {
               <Route path="notifications" element={<TeacherNotifications />} />
               <Route path="profile" element={<TeacherProfile />} />
               <Route path="settings" element={<TeacherSettings />} />
+              <Route path="grammar-practice"element={<GrammarPracticeManagement />}
+/>
             </Route>
           </Route>
 

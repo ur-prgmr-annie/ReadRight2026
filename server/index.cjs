@@ -1,6 +1,11 @@
-
+const cloudinary = require("./cloudinary.cjs");
+const multer = require("multer");
+const path = require("path");
+const { randomUUID } = require("crypto");
+const { Readable } = require("stream");
 const express = require("express");
 const cors = require("cors");
+const serviceAccount = require("./serviceAccountKey.json");
 
 const {
   initializeApp,
@@ -22,9 +27,9 @@ const PORT = 3000;
 // ========================================
 
 initializeApp({
-  credential: applicationDefault()
+  credential: require("firebase-admin/app").cert(serviceAccount),
+  projectId: "readright-48e85"
 });
-
 const auth = getAuth();
 const db = getFirestore();
 
@@ -37,7 +42,69 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: "10kb" }));
+// ========================================
+// CLOUDINARY FILE UPLOAD CONFIGURATION
+// ========================================
 
+const allowedFiles = {
+  ".pdf": ["application/pdf"],
+  ".doc": ["application/msword"],
+  ".docx": [
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ],
+  ".jpg": ["image/jpeg"],
+  ".jpeg": ["image/jpeg"],
+  ".png": ["image/png"]
+};
+
+const materialStorage = multer.memoryStorage();
+
+const materialUpload = multer({
+  storage: materialStorage,
+  limits: {
+    fileSize: 15 * 1024 * 1024
+  },
+  fileFilter: (req, file, callback) => {
+    const extension = path.extname(file.originalname).toLowerCase();
+    const allowedMimeTypes = allowedFiles[extension];
+
+    if (
+      !allowedMimeTypes ||
+      !allowedMimeTypes.includes(file.mimetype)
+    ) {
+      return callback(
+        new Error("Unsupported file. Upload PDF, DOC, DOCX, JPG, or PNG.")
+      );
+    }
+
+    callback(null, true);
+  }
+});
+
+// Handle Multer errors
+const uploadMaterialFile = (req, res, next) => {
+  materialUpload.single("file")(req, res, (error) => {
+    if (error instanceof multer.MulterError) {
+      const message = error.code === "LIMIT_FILE_SIZE"
+        ? "File size must not exceed 15 MB."
+        : error.message;
+
+      return res.status(400).json({
+        success: false,
+        message
+      });
+    }
+
+    if (error) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    next();
+  });
+};
 // ========================================
 // ADMIN AUTHENTICATION MIDDLEWARE
 // ========================================
@@ -773,6 +840,95 @@ app.get(
 );
 
 // ========================================
+// TEACHER READING MATERIAL FILE UPLOAD
+// CLOUDINARY
+// ========================================
+
+app.post(
+  "/api/teacher/materials/upload",
+  verifyTeacher,
+  uploadMaterialFile,
+  async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a file to upload."
+        });
+      }
+
+      const file = req.file;
+
+      const extension = path
+        .extname(file.originalname)
+        .toLowerCase();
+
+      const isImage = [".jpg", ".jpeg", ".png"].includes(extension);
+
+      // Images use image resource type.
+      // PDF and Word documents use raw resource type.
+      const resourceType = isImage ? "image" : "raw";
+
+      const safeFileName = path
+        .basename(file.originalname, extension)
+        .replace(/[^a-zA-Z0-9_-]/g, "-")
+        .slice(0, 80);
+
+      const uniqueId = randomUUID();
+
+      const publicId = isImage
+        ? `${uniqueId}-${safeFileName}`
+        : `${uniqueId}-${safeFileName}${extension}`;
+
+      // Upload the file buffer to Cloudinary.
+      const uploadResult = await new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+          {
+            folder: "readright/reading-materials",
+            resource_type: resourceType,
+            public_id: publicId,
+            overwrite: false,
+            filename_override: file.originalname
+          },
+          (error, result) => {
+            if (error) {
+              return reject(error);
+            }
+
+            resolve(result);
+          }
+        );
+
+        Readable
+          .from(file.buffer)
+          .pipe(uploadStream);
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: "Reading material file uploaded successfully.",
+        file: {
+          fileUrl: uploadResult.secure_url,
+          filePublicId: uploadResult.public_id,
+          fileName: file.originalname,
+          fileType: file.mimetype,
+          fileSize: uploadResult.bytes,
+          resourceType: uploadResult.resource_type,
+          format: uploadResult.format || extension.replace(".", "")
+        }
+      });
+
+    } catch (error) {
+      console.error("Cloudinary upload error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to upload reading material. Please try again."
+      });
+    }
+  }
+);
+// ========================================
 // UNKNOWN API ROUTES
 // ========================================
 
@@ -797,4 +953,5 @@ app.listen(PORT, () => {
   console.log("Manual student enrollment enabled.");
   console.log("-----------------------------------");
   console.log("Class roster endpoint enabled.");
+  console.log("Cloudinary reading material upload enabled.");
 });
