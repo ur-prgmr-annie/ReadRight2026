@@ -1,4 +1,3 @@
-
 import {
   collection,
   doc,
@@ -9,7 +8,8 @@ import {
   orderBy,
   serverTimestamp,
   setDoc,
-  updateDoc
+  updateDoc,
+  Timestamp
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
@@ -148,19 +148,34 @@ export const createActivity = async (
     collection(db, ACTIVITIES_COLLECTION)
   );
 
-  const newActivity = {
-    teacherId,
-    classId,
-    title: activityData.title.trim(),
-    description: activityData.description.trim(),
-    instructions: activityData.instructions.trim(),
-    activityType: activityData.activityType,
-    totalPoints: activityData.totalPoints,
-    dueDate: activityData.dueDate || null,
-    status,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp()
-  };
+
+const newActivity = {
+  teacherId,
+  classId,
+  title: activityData.title.trim(),
+  description: activityData.description.trim(),
+  instructions: activityData.instructions.trim(),
+  activityType: activityData.activityType,
+  totalPoints: activityData.totalPoints,
+
+dueDate: activityData.dueDate
+  ? Timestamp.fromDate(
+      new Date(`${activityData.dueDate}T00:00:00`)
+    )
+  : null,
+
+  fileUrl: activityData.fileUrl || "",
+  filePublicId: activityData.filePublicId || "",
+  fileName: activityData.fileName || "",
+  fileType: activityData.fileType || "",
+  fileSize: Number(activityData.fileSize) || 0,
+  resourceType: activityData.resourceType || "",
+
+  status,
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp()
+};
+
 
   await setDoc(activityRef, newActivity);
 
@@ -505,23 +520,36 @@ export const updateActivity = async (
     existingActivity.classId
   );
 
-  const allowedFields = [
-    "title",
-    "description",
-    "instructions",
-    "activityType",
-    "totalPoints",
-    "dueDate",
-    "status"
-  ];
+ const allowedFields = [
+  "title",
+  "description",
+  "instructions",
+  "activityType",
+  "totalPoints",
+  "dueDate",
+  "status",
+
+  // Writing Workshop attachment fields
+  "fileUrl",
+  "filePublicId",
+  "fileName",
+  "fileType",
+  "fileSize",
+  "resourceType"
+];
 
   const safeUpdates = {};
 
-  Object.keys(updates).forEach((key) => {
-    if (allowedFields.includes(key)) {
-      safeUpdates[key] = updates[key];
-    }
-  });
+Object.keys(updates).forEach((key) => {
+  if (allowedFields.includes(key)) {
+    safeUpdates[key] =
+      key === "dueDate" && updates[key]
+        ? Timestamp.fromDate(
+            new Date(`${updates[key]}T00:00:00`)
+          )
+        : updates[key];
+  }
+});
 
   if (Object.keys(safeUpdates).length === 0) {
     throw new Error("No valid activity updates provided.");
@@ -623,4 +651,64 @@ export const submitStudentActivity = async (
     console.error("Submit activity error:", error);
     throw error;
   }
+};
+
+// =====================================
+// UPLOAD WRITING WORKSHOP FILE
+// =====================================
+
+const WRITING_UPLOAD_API = "http://localhost:3000";
+
+const VALID_WRITING_FILE_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+];
+
+const MAX_WRITING_FILE_SIZE = 15 * 1024 * 1024;
+
+export const uploadWritingActivityFile = async (file) => {
+  if (!file) {
+    throw new Error("Please select a file.");
+  }
+
+  if (!VALID_WRITING_FILE_TYPES.includes(file.type)) {
+    throw new Error("Only PDF, DOC, and DOCX files are allowed.");
+  }
+
+  if (file.size > MAX_WRITING_FILE_SIZE) {
+    throw new Error("File size must not exceed 15 MB.");
+  }
+
+  const currentUser = auth.currentUser;
+
+  if (!currentUser) {
+    throw new Error("You must be logged in to upload a file.");
+  }
+
+  const token = await currentUser.getIdToken();
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(
+    `${WRITING_UPLOAD_API}/api/teacher/writing-activities/upload`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`
+      },
+      body: formData
+    }
+  );
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(
+      result.message || "Failed to upload writing assignment."
+    );
+  }
+
+  return result.file;
 };

@@ -73,7 +73,28 @@ const verifyStudent = async () => {
     throw new Error("Only active students can access grammar practices.");
   }
 
-  return currentUser;
+  if (!userData.gradeLevel) {
+    throw new Error(
+      "Your grade level is not set. Please contact your teacher or administrator."
+    );
+  }
+
+  return {
+    currentUser,
+    userData,
+  };
+};
+
+// =====================================
+// NORMALIZE GRADE LEVEL
+// =====================================
+
+const normalizeGradeLevel = (gradeLevel) => {
+  if (!gradeLevel) return "";
+
+  const match = String(gradeLevel).match(/\d+/);
+
+  return match ? match[0] : "";
 };
 
 // =====================================
@@ -93,20 +114,32 @@ const validatePracticeData = (data) => {
     throw new Error("Grade level is required.");
   }
 
+  if (!normalizeGradeLevel(data.gradeLevel)) {
+    throw new Error("Invalid grade level.");
+  }
+
   if (!data.difficulty) {
     throw new Error("Difficulty level is required.");
   }
 
-  if (!Number.isFinite(Number(data.duration)) || Number(data.duration) <= 0) {
+  if (
+    !Number.isFinite(Number(data.duration)) ||
+    Number(data.duration) <= 0
+  ) {
     throw new Error("Enter a valid practice duration.");
   }
 
-  if (!Array.isArray(data.questions) || data.questions.length === 0) {
+  if (
+    !Array.isArray(data.questions) ||
+    data.questions.length === 0
+  ) {
     throw new Error("At least one question is required.");
   }
 
   if (data.questions.length > 100) {
-    throw new Error("A practice can contain a maximum of 100 questions.");
+    throw new Error(
+      "A practice can contain a maximum of 100 questions."
+    );
   }
 
   data.questions.forEach((question, index) => {
@@ -117,17 +150,30 @@ const validatePracticeData = (data) => {
     if (
       !Array.isArray(question.options) ||
       question.options.length < 2 ||
-      question.options.some((option) => !option?.trim())
+      question.options.some(
+        (option) =>
+          typeof option !== "string" ||
+          !option.trim()
+      )
     ) {
-      throw new Error(`Question ${index + 1} must have at least two valid options.`);
+      throw new Error(
+        `Question ${index + 1} must have at least two valid options.`
+      );
     }
 
-    if (!question.correctAnswer?.trim()) {
-      throw new Error(`Question ${index + 1} must have a correct answer.`);
+    if (
+      typeof question.correctAnswer !== "string" ||
+      !question.correctAnswer.trim()
+    ) {
+      throw new Error(
+        `Question ${index + 1} must have a correct answer.`
+      );
     }
 
     if (!question.options.includes(question.correctAnswer)) {
-      throw new Error(`The correct answer for question ${index + 1} must match one of its options.`);
+      throw new Error(
+        `The correct answer for question ${index + 1} must match one of its options.`
+      );
     }
   });
 };
@@ -145,8 +191,15 @@ export const createGrammarPractice = async (practiceData) => {
 
   validatePracticeData(practiceData);
 
-  const practiceId = doc(collection(db, PRACTICE_COLLECTION)).id;
-  const practiceRef = doc(db, PRACTICE_COLLECTION, practiceId);
+  const practiceId = doc(
+    collection(db, PRACTICE_COLLECTION)
+  ).id;
+
+  const practiceRef = doc(
+    db,
+    PRACTICE_COLLECTION,
+    practiceId
+  );
 
   const newPractice = {
     title: practiceData.title.trim(),
@@ -158,7 +211,10 @@ export const createGrammarPractice = async (practiceData) => {
     instructions: practiceData.instructions?.trim() || "",
     questions: practiceData.questions,
     totalQuestions: practiceData.questions.length,
-    status: practiceData.status === "published" ? "published" : "draft",
+    status:
+      practiceData.status === "published"
+        ? "published"
+        : "draft",
     createdBy: currentUser.uid,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -194,10 +250,19 @@ export const getTeacherGrammarPractices = async () => {
 
 // =====================================
 // GET PUBLISHED PRACTICES FOR STUDENTS
+// FILTER BY STUDENT GRADE LEVEL
 // =====================================
 
 export const getPublishedGrammarPractices = async () => {
-  await verifyStudent();
+  const { userData } = await verifyStudent();
+
+  const studentGrade = normalizeGradeLevel(
+    userData.gradeLevel
+  );
+
+  if (!studentGrade) {
+    throw new Error("Invalid student grade level.");
+  }
 
   const practiceQuery = query(
     collection(db, PRACTICE_COLLECTION),
@@ -206,10 +271,19 @@ export const getPublishedGrammarPractices = async () => {
 
   const snapshot = await getDocs(practiceQuery);
 
-  return snapshot.docs.map((practiceDoc) => ({
+  const practices = snapshot.docs.map((practiceDoc) => ({
     id: practiceDoc.id,
     ...practiceDoc.data(),
   }));
+
+  // Return only practices assigned to the student's grade.
+  return practices.filter((practice) => {
+    const practiceGrade = normalizeGradeLevel(
+      practice.gradeLevel
+    );
+
+    return practiceGrade === studentGrade;
+  });
 };
 
 // =====================================
@@ -240,10 +314,17 @@ export const getGrammarPracticeById = async (practiceId) => {
     userData.status !== "active" ||
     !["student", "teacher", "admin"].includes(userData.role)
   ) {
-    throw new Error("You are not authorized to access this practice.");
+    throw new Error(
+      "You are not authorized to access this practice."
+    );
   }
 
-  const practiceRef = doc(db, PRACTICE_COLLECTION, practiceId);
+  const practiceRef = doc(
+    db,
+    PRACTICE_COLLECTION,
+    practiceId
+  );
+
   const practiceSnapshot = await getDoc(practiceRef);
 
   if (!practiceSnapshot.exists()) {
@@ -252,15 +333,40 @@ export const getGrammarPracticeById = async (practiceId) => {
 
   const practiceData = practiceSnapshot.data();
 
-  if (userData.role === "student" && practiceData.status !== "published") {
-    throw new Error("This grammar practice is not available.");
+  // Students can only access published practices
+  // assigned to their own grade level.
+  if (userData.role === "student") {
+    if (practiceData.status !== "published") {
+      throw new Error(
+        "This grammar practice is not available."
+      );
+    }
+
+    const studentGrade = normalizeGradeLevel(
+      userData.gradeLevel
+    );
+
+    const practiceGrade = normalizeGradeLevel(
+      practiceData.gradeLevel
+    );
+
+    if (
+      !studentGrade ||
+      studentGrade !== practiceGrade
+    ) {
+      throw new Error(
+        "This practice is not assigned to your grade level."
+      );
+    }
   }
 
   if (
     userData.role === "teacher" &&
     practiceData.createdBy !== currentUser.uid
   ) {
-    throw new Error("You are not authorized to view this practice.");
+    throw new Error(
+      "You are not authorized to view this practice."
+    );
   }
 
   return {
@@ -273,7 +379,10 @@ export const getGrammarPracticeById = async (practiceId) => {
 // UPDATE GRAMMAR PRACTICE
 // =====================================
 
-export const updateGrammarPractice = async (practiceId, updates) => {
+export const updateGrammarPractice = async (
+  practiceId,
+  updates
+) => {
   const currentUser = await verifyTeacher();
 
   if (!practiceId) {
@@ -284,7 +393,12 @@ export const updateGrammarPractice = async (practiceId, updates) => {
     throw new Error("Invalid update data.");
   }
 
-  const practiceRef = doc(db, PRACTICE_COLLECTION, practiceId);
+  const practiceRef = doc(
+    db,
+    PRACTICE_COLLECTION,
+    practiceId
+  );
+
   const practiceSnapshot = await getDoc(practiceRef);
 
   if (!practiceSnapshot.exists()) {
@@ -294,7 +408,9 @@ export const updateGrammarPractice = async (practiceId, updates) => {
   const existingData = practiceSnapshot.data();
 
   if (existingData.createdBy !== currentUser.uid) {
-    throw new Error("You are not authorized to update this practice.");
+    throw new Error(
+      "You are not authorized to update this practice."
+    );
   }
 
   const updatedData = {
@@ -318,7 +434,11 @@ export const updateGrammarPractice = async (practiceId, updates) => {
     updatedAt: serverTimestamp(),
   };
 
-  if (!["draft", "published", "archived"].includes(allowedUpdates.status)) {
+  if (
+    !["draft", "published", "archived"].includes(
+      allowedUpdates.status
+    )
+  ) {
     throw new Error("Invalid grammar practice status.");
   }
 
@@ -337,7 +457,16 @@ export const updateGrammarPractice = async (practiceId, updates) => {
 export const publishGrammarPractice = async (practiceId) => {
   const currentUser = await verifyTeacher();
 
-  const practiceRef = doc(db, PRACTICE_COLLECTION, practiceId);
+  if (!practiceId) {
+    throw new Error("A valid grammar practice ID is required.");
+  }
+
+  const practiceRef = doc(
+    db,
+    PRACTICE_COLLECTION,
+    practiceId
+  );
+
   const practiceSnapshot = await getDoc(practiceRef);
 
   if (!practiceSnapshot.exists()) {
@@ -345,7 +474,9 @@ export const publishGrammarPractice = async (practiceId) => {
   }
 
   if (practiceSnapshot.data().createdBy !== currentUser.uid) {
-    throw new Error("You are not authorized to publish this practice.");
+    throw new Error(
+      "You are not authorized to publish this practice."
+    );
   }
 
   validatePracticeData(practiceSnapshot.data());
@@ -365,7 +496,16 @@ export const publishGrammarPractice = async (practiceId) => {
 export const archiveGrammarPractice = async (practiceId) => {
   const currentUser = await verifyTeacher();
 
-  const practiceRef = doc(db, PRACTICE_COLLECTION, practiceId);
+  if (!practiceId) {
+    throw new Error("A valid grammar practice ID is required.");
+  }
+
+  const practiceRef = doc(
+    db,
+    PRACTICE_COLLECTION,
+    practiceId
+  );
+
   const practiceSnapshot = await getDoc(practiceRef);
 
   if (!practiceSnapshot.exists()) {
@@ -373,7 +513,9 @@ export const archiveGrammarPractice = async (practiceId) => {
   }
 
   if (practiceSnapshot.data().createdBy !== currentUser.uid) {
-    throw new Error("You are not authorized to archive this practice.");
+    throw new Error(
+      "You are not authorized to archive this practice."
+    );
   }
 
   await updateDoc(practiceRef, {
@@ -391,7 +533,16 @@ export const archiveGrammarPractice = async (practiceId) => {
 export const deleteGrammarPractice = async (practiceId) => {
   const currentUser = await verifyTeacher();
 
-  const practiceRef = doc(db, PRACTICE_COLLECTION, practiceId);
+  if (!practiceId) {
+    throw new Error("A valid grammar practice ID is required.");
+  }
+
+  const practiceRef = doc(
+    db,
+    PRACTICE_COLLECTION,
+    practiceId
+  );
+
   const practiceSnapshot = await getDoc(practiceRef);
 
   if (!practiceSnapshot.exists()) {
@@ -399,7 +550,9 @@ export const deleteGrammarPractice = async (practiceId) => {
   }
 
   if (practiceSnapshot.data().createdBy !== currentUser.uid) {
-    throw new Error("You are not authorized to delete this practice.");
+    throw new Error(
+      "You are not authorized to delete this practice."
+    );
   }
 
   await deleteDoc(practiceRef);

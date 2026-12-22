@@ -38,7 +38,7 @@ const verifyStudent = async () => {
     userData.role !== "student" ||
     userData.status !== "active"
   ) {
-    throw new Error("Only active students can save practice results.");
+    throw new Error("Only active students can access practice results.");
   }
 
   return currentUser;
@@ -56,6 +56,8 @@ export const saveGrammarPracticeAttempt = async (attemptData) => {
   }
 
   const {
+    practiceId,
+    practiceTitle,
     category,
     difficulty,
     totalQuestions,
@@ -84,9 +86,7 @@ export const saveGrammarPracticeAttempt = async (attemptData) => {
     throw new Error("Invalid number of correct answers.");
   }
 
-  if (
-    incorrectAnswers !== totalQuestions - correctAnswers
-  ) {
+  if (incorrectAnswers !== totalQuestions - correctAnswers) {
     throw new Error("Practice answer totals do not match.");
   }
 
@@ -110,13 +110,21 @@ export const saveGrammarPracticeAttempt = async (attemptData) => {
 
   const practiceAttempt = {
     studentId: currentUser.uid,
+
+    // Practice information
+    practiceId: practiceId || "",
+    practiceTitle: practiceTitle || category,
     category,
     difficulty: difficulty || "Beginner",
+
+    // Results
     totalQuestions,
     correctAnswers,
     incorrectAnswers,
     score: calculatedScore,
     answers: Array.isArray(answers) ? answers : [],
+
+    // Status and timestamps
     status: "completed",
     completedAt: serverTimestamp(),
     createdAt: serverTimestamp(),
@@ -144,10 +152,20 @@ export const getStudentGrammarPracticeHistory = async () => {
 
   const snapshot = await getDocs(practiceQuery);
 
-  return snapshot.docs.map((practiceDoc) => ({
+  const attempts = snapshot.docs.map((practiceDoc) => ({
     id: practiceDoc.id,
     ...practiceDoc.data(),
   }));
+
+  // Sort newest attempts first
+  attempts.sort((a, b) => {
+    const dateA = a.completedAt?.toMillis?.() || 0;
+    const dateB = b.completedAt?.toMillis?.() || 0;
+
+    return dateB - dateA;
+  });
+
+  return attempts;
 };
 
 // =====================================

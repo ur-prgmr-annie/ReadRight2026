@@ -928,6 +928,95 @@ app.post(
     }
   }
 );
+
+// ========================================
+// TEACHER WRITING WORKSHOP FILE UPLOAD
+// CLOUDINARY
+// ========================================
+
+app.post(
+  "/api/teacher/writing-activities/upload",
+  verifyTeacher,
+  uploadMaterialFile,
+  async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a file to upload."
+        });
+      }
+
+      const file = req.file;
+      const extension = path.extname(file.originalname).toLowerCase();
+
+      const allowedDocuments = [
+        ".pdf",
+        ".doc",
+        ".docx"
+      ];
+
+      if (!allowedDocuments.includes(extension)) {
+        return res.status(400).json({
+          success: false,
+          message: "Only PDF, DOC, and DOCX files are allowed."
+        });
+      }
+
+      const safeFileName = path
+        .basename(file.originalname, extension)
+        .replace(/[^a-zA-Z0-9_-]/g, "-")
+        .slice(0, 80);
+
+      const publicId = `${randomUUID()}-${safeFileName}${extension}`;
+
+      const uploadResult = await new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+          {
+            folder: "readright/writing-workshop",
+            resource_type: "raw",
+            public_id: publicId,
+            overwrite: false,
+            filename_override: file.originalname
+          },
+          (error, result) => {
+            if (error) {
+              return reject(error);
+            }
+
+            resolve(result);
+          }
+        );
+
+        Readable
+          .from(file.buffer)
+          .pipe(uploadStream);
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: "Writing assignment file uploaded successfully.",
+        file: {
+          fileUrl: uploadResult.secure_url,
+          filePublicId: uploadResult.public_id,
+          fileName: file.originalname,
+          fileType: file.mimetype,
+          fileSize: uploadResult.bytes,
+          resourceType: uploadResult.resource_type
+        }
+      });
+
+    } catch (error) {
+      console.error("Writing Workshop upload error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to upload writing assignment file."
+      });
+    }
+  }
+);
+
 // ========================================
 // UNKNOWN API ROUTES
 // ========================================

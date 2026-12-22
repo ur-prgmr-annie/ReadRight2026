@@ -12,17 +12,30 @@ import {
   Star,
   FileText,
   Download,
-  X
+  X,
+  GraduationCap
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
 
 import {
-  getPublishedMaterials
+  getPublishedMaterials,
+  getRecommendedMaterials
 } from "../../firebase/materialService";
 
 import "./StudentDashboard.css";
 import "./ReadingLibrary.css";
+
+// =====================================
+// CONSTANTS
+// =====================================
+
+const GRADE_LEVELS = [
+  "Grade 7",
+  "Grade 8",
+  "Grade 9",
+  "Grade 10"
+];
 
 // =====================================
 // HELPERS
@@ -61,6 +74,25 @@ const isImageFile = (fileType) => {
   return fileType?.startsWith("image/");
 };
 
+const formatMaterialData = (material) => ({
+  ...material,
+  title: material.title || "Untitled Material",
+  description: material.description || "",
+  genre: material.genre || "Uncategorized",
+  grade: material.gradeLevel || "Not specified",
+  difficulty: formatDifficulty(material.difficulty),
+  duration: formatDuration(material.estimatedReadingTime),
+  image: material.imageUrl || "",
+  color: getMaterialColor(material.genre),
+  fileUrl: material.fileUrl || "",
+  fileName: material.fileName || "",
+  fileType: material.fileType || "",
+  fileSize: material.fileSize || 0,
+  content: material.content || "",
+  competencies: material.competencies || [],
+  author: material.author || "Teacher"
+});
+
 // =====================================
 // COMPONENT
 // =====================================
@@ -69,9 +101,11 @@ function ReadingLibrary() {
   const { currentUser } = useAuth();
 
   const [readingMaterials, setReadingMaterials] = useState([]);
+  const [recommendedMaterials, setRecommendedMaterials] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [recommendationError, setRecommendationError] = useState("");
 
   const [activeCategory, setActiveCategory] = useState("All Materials");
   const [search, setSearch] = useState("");
@@ -79,16 +113,16 @@ function ReadingLibrary() {
   const [difficulty, setDifficulty] = useState("All Levels");
 
   const [bookmarks, setBookmarks] = useState([]);
-
   const [selectedMaterial, setSelectedMaterial] = useState(null);
 
   // =====================================
-  // LOAD PUBLISHED MATERIALS
+  // LOAD PUBLISHED AND RECOMMENDED MATERIALS
   // =====================================
 
   const loadMaterials = async () => {
     if (!currentUser?.uid) {
       setReadingMaterials([]);
+      setRecommendedMaterials([]);
       setLoading(false);
       setError("Please log in to access the Reading Library.");
       return;
@@ -97,29 +131,37 @@ function ReadingLibrary() {
     try {
       setLoading(true);
       setError("");
+      setRecommendationError("");
 
-      const result = await getPublishedMaterials();
+      // Load all published materials.
+      const allMaterials = await getPublishedMaterials();
 
       setReadingMaterials(
-        result.map((material) => ({
-          ...material,
-          title: material.title || "Untitled Material",
-          description: material.description || "",
-          genre: material.genre || "Uncategorized",
-          grade: material.gradeLevel || "Not specified",
-          difficulty: formatDifficulty(material.difficulty),
-          duration: formatDuration(material.estimatedReadingTime),
-          image: material.imageUrl || "",
-          color: getMaterialColor(material.genre),
-          fileUrl: material.fileUrl || "",
-          fileName: material.fileName || "",
-          fileType: material.fileType || "",
-          fileSize: material.fileSize || 0,
-          content: material.content || "",
-          competencies: material.competencies || [],
-          author: material.author || "Teacher"
-        }))
+        allMaterials.map(formatMaterialData)
       );
+
+      // Load grade-level recommendations separately.
+      // A recommendation error should not prevent students
+      // from accessing the complete reading library.
+      try {
+        const recommended = await getRecommendedMaterials();
+
+        setRecommendedMaterials(
+          recommended.map(formatMaterialData)
+        );
+      } catch (recommendationErr) {
+        console.error(
+          "Load recommended materials error:",
+          recommendationErr
+        );
+
+        setRecommendedMaterials([]);
+
+        setRecommendationError(
+          recommendationErr.message ||
+          "Unable to load recommended materials."
+        );
+      }
 
     } catch (err) {
       console.error("Load student reading materials error:", err);
@@ -127,6 +169,10 @@ function ReadingLibrary() {
       setError(
         err.message || "Unable to load reading materials."
       );
+
+      setReadingMaterials([]);
+      setRecommendedMaterials([]);
+
     } finally {
       setLoading(false);
     }
@@ -137,7 +183,7 @@ function ReadingLibrary() {
   }, [currentUser?.uid]);
 
   // =====================================
-  // DYNAMIC CATEGORIES
+  // DYNAMIC GENRE CATEGORIES
   // =====================================
 
   const categories = useMemo(() => {
@@ -145,7 +191,9 @@ function ReadingLibrary() {
       ...new Set(
         readingMaterials
           .map((material) => material.genre)
-          .filter((genre) => genre && genre !== "Uncategorized")
+          .filter(
+            (genre) => genre && genre !== "Uncategorized"
+          )
       )
     ].sort();
 
@@ -153,11 +201,53 @@ function ReadingLibrary() {
   }, [readingMaterials]);
 
   // =====================================
-  // FILTER MATERIALS
+  // FILTER ALL MATERIALS
   // =====================================
 
   const filteredMaterials = useMemo(() => {
     return readingMaterials.filter((material) => {
+      const searchValue = search.toLowerCase();
+
+      const matchesCategory =
+        activeCategory === "All Materials" ||
+        material.genre === activeCategory;
+
+      const matchesSearch =
+        material.title.toLowerCase().includes(searchValue) ||
+        material.description.toLowerCase().includes(searchValue) ||
+        material.genre.toLowerCase().includes(searchValue) ||
+        material.author.toLowerCase().includes(searchValue) ||
+        material.grade.toLowerCase().includes(searchValue);
+
+      const matchesGrade =
+        grade === "All Grades" ||
+        material.grade === grade;
+
+      const matchesDifficulty =
+        difficulty === "All Levels" ||
+        material.difficulty === difficulty;
+
+      return (
+        matchesCategory &&
+        matchesSearch &&
+        matchesGrade &&
+        matchesDifficulty
+      );
+    });
+  }, [
+    readingMaterials,
+    activeCategory,
+    search,
+    grade,
+    difficulty
+  ]);
+
+  // =====================================
+  // FILTER RECOMMENDED MATERIALS
+  // =====================================
+
+  const filteredRecommendedMaterials = useMemo(() => {
+    return recommendedMaterials.filter((material) => {
       const searchValue = search.toLowerCase();
 
       const matchesCategory =
@@ -186,7 +276,7 @@ function ReadingLibrary() {
       );
     });
   }, [
-    readingMaterials,
+    recommendedMaterials,
     activeCategory,
     search,
     grade,
@@ -206,7 +296,7 @@ function ReadingLibrary() {
   };
 
   // =====================================
-  // OPEN MATERIAL
+  // OPEN AND CLOSE MATERIAL
   // =====================================
 
   const openMaterial = (material) => {
@@ -216,6 +306,133 @@ function ReadingLibrary() {
   const closeMaterial = () => {
     setSelectedMaterial(null);
   };
+  const downloadMaterialFile = async (material) => {
+  try {
+    const response = await fetch(material.fileUrl);
+
+    if (!response.ok) {
+      throw new Error("Unable to download the file.");
+    }
+
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = material.fileName || "reading-material";
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  } catch (error) {
+    console.error("Download material error:", error);
+    alert("Unable to download this file. Please try again.");
+  }
+};
+
+  // =====================================
+  // MATERIAL CARD
+  // =====================================
+
+  const renderMaterialCard = (material) => (
+    <article
+      className="material-card"
+      key={material.id}
+    >
+      {/* MATERIAL IMAGE */}
+
+      <div className="material-image">
+
+        {material.image ? (
+          <img
+            src={material.image}
+            alt={material.title}
+          />
+        ) : material.fileUrl &&
+          isImageFile(material.fileType) ? (
+          <img
+            src={material.fileUrl}
+            alt={material.title}
+          />
+        ) : (
+          <div
+            style={{
+              height: "100%",
+              minHeight: "170px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "#EAF0F7",
+              color: "#245A81"
+            }}
+          >
+            <FileText size={65} strokeWidth={1.3} />
+          </div>
+        )}
+
+        <span className={`material-genre ${material.color}`}>
+          {material.genre}
+        </span>
+
+        <button
+          type="button"
+          className={`bookmark-button ${
+            bookmarks.includes(material.id)
+              ? "bookmarked"
+              : ""
+          }`}
+          onClick={() => toggleBookmark(material.id)}
+          aria-label="Bookmark reading material"
+        >
+          <Bookmark
+            size={18}
+            fill={
+              bookmarks.includes(material.id)
+                ? "currentColor"
+                : "none"
+            }
+          />
+        </button>
+
+      </div>
+
+      {/* MATERIAL DETAILS */}
+
+      <div className="material-details">
+
+        <div className="material-meta">
+          <span>{material.grade}</span>
+          <span className="meta-dot">•</span>
+          <span>{material.difficulty}</span>
+        </div>
+
+        <h3>{material.title}</h3>
+
+        <p>{material.description}</p>
+
+        <div className="material-footer">
+
+          <span className="reading-duration">
+            <Clock size={14} />
+            {material.duration}
+          </span>
+
+          <button
+            type="button"
+            className="read-button"
+            onClick={() => openMaterial(material)}
+          >
+            Read Now <ArrowRight size={15} />
+          </button>
+
+        </div>
+
+      </div>
+
+    </article>
+  );
 
   // =====================================
   // RENDER
@@ -236,6 +453,7 @@ function ReadingLibrary() {
         {/* PAGE HEADER */}
 
         <section className="library-heading">
+
           <div>
             <span className="library-eyebrow">MY LEARNING</span>
 
@@ -255,6 +473,7 @@ function ReadingLibrary() {
               <span>Available Materials</span>
             </div>
           </div>
+
         </section>
 
         {/* FEATURED SECTION */}
@@ -280,6 +499,10 @@ function ReadingLibrary() {
               type="button"
               onClick={() => {
                 setActiveCategory("All Materials");
+                setGrade("All Grades");
+                setDifficulty("All Levels");
+                setSearch("");
+
                 document.getElementById("reading-materials-list")
                   ?.scrollIntoView({ behavior: "smooth" });
               }}
@@ -300,6 +523,7 @@ function ReadingLibrary() {
         <section className="library-controls">
 
           <div className="library-search">
+
             <Search size={19} />
 
             <input
@@ -308,11 +532,13 @@ function ReadingLibrary() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+
           </div>
 
           <div className="library-filters">
 
             <div className="filter-wrapper">
+
               <SlidersHorizontal size={17} />
 
               <select
@@ -320,13 +546,17 @@ function ReadingLibrary() {
                 onChange={(e) => setGrade(e.target.value)}
               >
                 <option>All Grades</option>
-                <option>Grade 7</option>
-                <option>Grade 8</option>
-                <option>Grade 9</option>
-                <option>Grade 10</option>
+
+                {GRADE_LEVELS.map((gradeLevel) => (
+                  <option key={gradeLevel}>
+                    {gradeLevel}
+                  </option>
+                ))}
+
               </select>
 
               <ChevronDown size={14} />
+
             </div>
 
             <div className="filter-wrapper">
@@ -349,7 +579,7 @@ function ReadingLibrary() {
 
         </section>
 
-        {/* CATEGORIES */}
+        {/* GENRE CATEGORIES */}
 
         <section className="category-section">
 
@@ -376,7 +606,91 @@ function ReadingLibrary() {
 
         </section>
 
-        {/* MATERIALS */}
+        {/* RECOMMENDED MATERIALS */}
+
+        <section className="materials-section recommended-section">
+
+          <div className="materials-heading">
+
+            <div>
+
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  color: "#245A81",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  letterSpacing: "0.5px",
+                  marginBottom: "7px"
+                }}
+              >
+                <GraduationCap size={16} />
+                PERSONALIZED FOR YOU
+              </span>
+
+              <h2>Recommended for Your Grade</h2>
+
+              <p>
+                Reading materials selected based on your grade level.
+              </p>
+
+            </div>
+
+            <span className="results-count">
+              {filteredRecommendedMaterials.length} recommended
+            </span>
+
+          </div>
+
+          {loading ? (
+            <div className="library-empty">
+              <BookOpen size={35} />
+
+              <h3>Finding recommended materials...</h3>
+
+              <p>
+                Please wait while we prepare your recommendations.
+              </p>
+            </div>
+          ) : recommendationError ? (
+            <div className="library-empty">
+
+              <BookOpen size={35} />
+
+              <h3>Recommendations unavailable</h3>
+
+              <p>{recommendationError}</p>
+
+            </div>
+          ) : filteredRecommendedMaterials.length > 0 ? (
+
+            <div className="materials-grid">
+              {filteredRecommendedMaterials.map(renderMaterialCard)}
+            </div>
+
+          ) : (
+
+            <div className="library-empty">
+
+              <GraduationCap size={35} />
+
+              <h3>No recommendations available yet</h3>
+
+              <p>
+                Your teachers have not published materials for your
+                grade level yet. You can still explore all available
+                reading materials below.
+              </p>
+
+            </div>
+
+          )}
+
+        </section>
+
+        {/* ALL MATERIALS */}
 
         <section
           className="materials-section"
@@ -386,10 +700,10 @@ function ReadingLibrary() {
           <div className="materials-heading">
 
             <div>
-              <h2>Explore Reading Materials</h2>
+              <h2>Explore All Reading Materials</h2>
 
               <p>
-                Find a story or article that interests you.
+                Browse published materials from all grade levels.
               </p>
             </div>
 
@@ -403,6 +717,7 @@ function ReadingLibrary() {
 
           {loading && (
             <div className="library-empty">
+
               <BookOpen size={35} />
 
               <h3>Loading reading materials...</h3>
@@ -410,6 +725,7 @@ function ReadingLibrary() {
               <p>
                 Please wait while we retrieve published materials.
               </p>
+
             </div>
           )}
 
@@ -435,118 +751,16 @@ function ReadingLibrary() {
             </div>
           )}
 
-          {/* MATERIAL CARDS */}
+          {/* ALL MATERIAL CARDS */}
 
           {!loading && !error && (
             <>
+
               <div className="materials-grid">
 
-                {filteredMaterials.map((material) => (
-
-                  <article
-                    className="material-card"
-                    key={material.id}
-                  >
-
-                    {/* MATERIAL IMAGE */}
-
-                    <div className="material-image">
-
-                      {material.image ? (
-                        <img
-                          src={material.image}
-                          alt={material.title}
-                        />
-                      ) : material.fileUrl &&
-                        isImageFile(material.fileType) ? (
-                        <img
-                          src={material.fileUrl}
-                          alt={material.title}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            height: "100%",
-                            minHeight: "170px",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            background: "#EAF0F7",
-                            color: "#245A81"
-                          }}
-                        >
-                          <FileText size={65} strokeWidth={1.3} />
-                        </div>
-                      )}
-
-                      <span
-                        className={`material-genre ${material.color}`}
-                      >
-                        {material.genre}
-                      </span>
-
-                      <button
-                        type="button"
-                        className={`bookmark-button ${
-                          bookmarks.includes(material.id)
-                            ? "bookmarked"
-                            : ""
-                        }`}
-                        onClick={() => toggleBookmark(material.id)}
-                        aria-label="Bookmark reading material"
-                      >
-                        <Bookmark
-                          size={18}
-                          fill={
-                            bookmarks.includes(material.id)
-                              ? "currentColor"
-                              : "none"
-                          }
-                        />
-                      </button>
-
-                    </div>
-
-                    {/* MATERIAL DETAILS */}
-
-                    <div className="material-details">
-
-                      <div className="material-meta">
-                        <span>{material.grade}</span>
-                        <span className="meta-dot">•</span>
-                        <span>{material.difficulty}</span>
-                      </div>
-
-                      <h3>{material.title}</h3>
-
-                      <p>{material.description}</p>
-
-                      <div className="material-footer">
-
-                        <span className="reading-duration">
-                          <Clock size={14} />
-                          {material.duration}
-                        </span>
-
-                        <button
-                          type="button"
-                          className="read-button"
-                          onClick={() => openMaterial(material)}
-                        >
-                          Read Now <ArrowRight size={15} />
-                        </button>
-
-                      </div>
-
-                    </div>
-
-                  </article>
-
-                ))}
+                {filteredMaterials.map(renderMaterialCard)}
 
               </div>
-
-              {/* EMPTY STATE */}
 
               {filteredMaterials.length === 0 && (
                 <div className="library-empty">
@@ -660,93 +874,141 @@ function ReadingLibrary() {
                   </div>
                 </>
               )}
+{/* UPLOADED FILE */}
 
-              {/* UPLOADED FILE */}
+{selectedMaterial.fileUrl && (
+  <>
+    <h3>Uploaded Reading Material</h3>
 
-              {selectedMaterial.fileUrl && (
-                <>
+    <div
+      style={{
+        border: "1px solid #D8E0E8",
+        borderRadius: "10px",
+        padding: "15px",
+        marginTop: "12px"
+      }}
+    >
+      {/* FILE INFORMATION */}
 
-                  <h3>Uploaded Reading Material</h3>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          marginBottom: "15px"
+        }}
+      >
+        <FileText size={35} color="#245A81" />
 
-                  <div
-                    style={{
-                      border: "1px solid #D8E0E8",
-                      borderRadius: "10px",
-                      padding: "15px",
-                      marginTop: "12px"
-                    }}
-                  >
+        <div style={{ minWidth: 0 }}>
+          <strong
+            style={{
+              display: "block",
+              overflowWrap: "anywhere"
+            }}
+          >
+            {selectedMaterial.fileName}
+          </strong>
 
-                    {isImageFile(selectedMaterial.fileType) ? (
+          <small style={{ color: "#64748B" }}>
+            Uploaded reading material
+          </small>
+        </div>
+      </div>
 
-                      <img
-                        src={selectedMaterial.fileUrl}
-                        alt={selectedMaterial.fileName}
-                        style={{
-                          width: "100%",
-                          maxHeight: "500px",
-                          objectFit: "contain",
-                          borderRadius: "8px"
-                        }}
-                      />
+      {/* IMAGE PREVIEW */}
 
-                    ) : (
+      {isImageFile(selectedMaterial.fileType) && (
+        <img
+          src={selectedMaterial.fileUrl}
+          alt={selectedMaterial.fileName}
+          style={{
+            width: "100%",
+            maxHeight: "500px",
+            objectFit: "contain",
+            borderRadius: "8px"
+          }}
+        />
+      )}
 
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "12px"
-                        }}
-                      >
+      {/* PDF VIEWER */}
 
-                        <FileText
-                          size={35}
-                          color="#245A81"
-                        />
+      {selectedMaterial.fileType === "application/pdf" && (
+        <iframe
+          src={selectedMaterial.fileUrl}
+          title={selectedMaterial.fileName}
+          style={{
+            width: "100%",
+            height: "650px",
+            border: "1px solid #D8E0E8",
+            borderRadius: "8px",
+            background: "#FFFFFF"
+          }}
+        />
+      )}
 
-                        <div style={{ minWidth: 0 }}>
-                          <strong
-                            style={{
-                              display: "block",
-                              overflowWrap: "anywhere"
-                            }}
-                          >
-                            {selectedMaterial.fileName}
-                          </strong>
+      {/* FILE ACTIONS */}
 
-                          <small style={{ color: "#64748B" }}>
-                            Uploaded reading material
-                          </small>
-                        </div>
+      <div
+        style={{
+          display: "flex",
+          gap: "10px",
+          flexWrap: "wrap",
+          marginTop: "15px"
+        }}
+      >
+        {selectedMaterial.fileType === "application/pdf" && (
+          <button
+            type="button"
+            onClick={() => {
+              document
+                .querySelector(".reading-material-preview-modal")
+                ?.scrollTo({
+                  top: document.querySelector(".reading-material-preview-modal").scrollHeight,
+                  behavior: "smooth"
+                });
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "10px 16px",
+              borderRadius: "8px",
+              border: "none",
+              background: "#245A81",
+              color: "#FFFFFF",
+              fontWeight: 600,
+              cursor: "pointer"
+            }}
+          >
+            <BookOpen size={17} />
+            View PDF
+          </button>
+        )}
 
-                      </div>
-
-                    )}
-
-                    <a
-                      href={selectedMaterial.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        marginTop: "14px",
-                        color: "#245A81",
-                        fontWeight: 600,
-                        textDecoration: "none"
-                      }}
-                    >
-                      <Download size={17} />
-                      Open / Download File
-                    </a>
-
-                  </div>
-
-                </>
-              )}
-
+        <button
+          type="button"
+          onClick={() => downloadMaterialFile(selectedMaterial)}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            padding: "10px 16px",
+            borderRadius: "8px",
+            border: "none",
+            background: "#EAF0F7",
+            color: "#245A81",
+            fontWeight: 600,
+            cursor: "pointer"
+          }}
+        >
+          <Download size={17} />
+          Download File
+        </button>
+      </div>
+    </div>
+  </>
+)}
               {/* COMPETENCIES */}
 
               {selectedMaterial.competencies.length > 0 && (
@@ -767,6 +1029,7 @@ function ReadingLibrary() {
 
               {selectedMaterial.estimatedReadingTime > 0 && (
                 <p>
+
                   <Clock
                     size={15}
                     style={{
@@ -778,6 +1041,7 @@ function ReadingLibrary() {
 
                   Estimated reading time:{" "}
                   {selectedMaterial.estimatedReadingTime} minutes
+
                 </p>
               )}
 

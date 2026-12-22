@@ -39,6 +39,7 @@ import StudentAchievements from "./pages/student/StudentAchievements";
 import StudentNotifications from "./pages/student/StudentNotifications";
 import StudentProfile from "./pages/student/StudentProfile";
 import StudentActivities from "./pages/student/StudentActivities";
+import GrammarPracticeHistory from "./pages/student/GrammarPracticeHistory";
 
 // =================================
 // TEACHER LAYOUT
@@ -126,6 +127,8 @@ function App() {
               <Route path="profile" element={<StudentProfile />} />
               <Route path="settings" element={<StudentProfile />} />
               <Route path="activities" element={<StudentActivities />} />
+              <Route path="grammar-practice-history" element={<GrammarPracticeHistory />}
+/>
             </Route>
           </Route>
 

@@ -755,3 +755,40 @@
     width: 100%;
   }
 }
+
+.grammar-action-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.grammar-action-buttons button {
+  white-space: nowrap;
+}
+
+.grammar-status.archived {
+  background: #f1f2f4;
+  color: #626b78;
+}
+
+.grammar-status.published {
+  background: #e5f7ed;
+  color: #18864b;
+}
+
+.grammar-status.draft {
+  background: #fff3df;
+  color: #b87516;
+}
+
+.grammar-action-buttons button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .grammar-action-buttons {
+    min-width: 150px;
+  }
+}

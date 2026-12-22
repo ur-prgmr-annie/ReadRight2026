@@ -1181,3 +1181,59 @@
     font-size: 32px;
   }
 }
+
+/* =========================================
+   GRAMMAR PRACTICE TABS
+   ========================================= */
+
+.grammar-practice-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  margin-bottom: 25px;
+  background: #EDF2F7;
+  border-radius: 10px;
+  width: fit-content;
+}
+
+.grammar-practice-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #718096;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.grammar-practice-tabs button:hover {
+  color: #17365D;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.grammar-practice-tabs button.active {
+  background: #17365D;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(23, 54, 93, 0.12);
+}
+
+@media (max-width: 600px) {
+  .grammar-practice-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .grammar-practice-tabs button {
+    padding: 0 9px;
+    font-size: 10px;
+  }
+}

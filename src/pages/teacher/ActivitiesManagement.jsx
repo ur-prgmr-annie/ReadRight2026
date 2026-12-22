@@ -7,7 +7,8 @@ import {
   createActivity,
   getTeacherActivities,
   getTeacherActivitySubmissions,
-  gradeActivitySubmission
+  gradeActivitySubmission,
+  uploadWritingActivityFile
 } from "../../firebase/activityService";
 
 import "./ActivitiesManagement.css";
@@ -22,11 +23,15 @@ const initialForm = {
   dueDate: ""
 };
 
+const MAX_FILE_SIZE = 15 * 1024 * 1024;
+
 function ActivitiesManagement() {
   const { currentUser, userProfile, loading: authLoading } = useAuth();
 
   const [activities, setActivities] = useState([]);
   const [classes, setClasses] = useState([]);
+
+  const [activeTab, setActiveTab] = useState("activities");
 
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState("All Grades");
@@ -42,6 +47,9 @@ function ActivitiesManagement() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [form, setForm] = useState(initialForm);
+
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -138,9 +146,28 @@ function ActivitiesManagement() {
         statusFilter === "All Status" ||
         activity.status === statusFilter.toLowerCase();
 
-      return matchesSearch && matchesGrade && matchesType && matchesStatus;
+      const matchesTab =
+        activeTab === "writing"
+          ? activityType === "writing"
+          : activityType !== "writing";
+
+      return (
+        matchesSearch &&
+        matchesGrade &&
+        matchesType &&
+        matchesStatus &&
+        matchesTab
+      );
     });
-  }, [activities, classes, search, gradeFilter, typeFilter, statusFilter]);
+  }, [
+    activities,
+    classes,
+    search,
+    gradeFilter,
+    typeFilter,
+    statusFilter,
+    activeTab
+  ]);
 
   // =====================================
   // STATISTICS
@@ -152,6 +179,10 @@ function ActivitiesManagement() {
 
   const draftCount = activities.filter(
     (activity) => activity.status === "draft"
+  ).length;
+
+  const writingCount = activities.filter(
+    (activity) => activity.activityType === "writing"
   ).length;
 
   const totalSubmissions = activities.reduce(
@@ -221,6 +252,12 @@ function ActivitiesManagement() {
     });
   };
 
+  const formatFileSize = (bytes) => {
+    if (!bytes) return "0 KB";
+
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  };
+
   const getClassInfo = (classId) => {
     return classes.find((item) => item.id === classId);
   };
@@ -252,6 +289,69 @@ function ActivitiesManagement() {
       submission.studentId ||
       "Unknown Student"
     );
+  };
+
+  // =====================================
+  // HANDLE FORM INPUT
+  // =====================================
+
+  const handleFormChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: name === "totalPoints" ? Number(value) : value
+    }));
+  };
+
+  // =====================================
+  // HANDLE WRITING FILE SELECTION
+  // =====================================
+
+  const handleFileSelection = (e) => {
+    const file = e.target.files?.[0];
+
+    setError("");
+    setSuccess("");
+
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+
+    const allowedTypes = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setSelectedFile(null);
+      e.target.value = "";
+      setError("Only PDF, DOC, and DOCX files are allowed.");
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setSelectedFile(null);
+      e.target.value = "";
+      setError("The selected file must not exceed 15 MB.");
+      return;
+    }
+
+    setSelectedFile(file);
+  };
+
+  const clearSelectedFile = () => {
+    setSelectedFile(null);
+
+    const fileInput = document.getElementById(
+      "writing-activity-file"
+    );
+
+    if (fileInput) {
+      fileInput.value = "";
+    }
   };
 
   // =====================================
@@ -301,27 +401,16 @@ function ActivitiesManagement() {
 
   const handleSelectSubmission = (submission) => {
     setSelectedSubmission(submission);
+
     setGradeScore(
       submission.score !== undefined && submission.score !== null
         ? String(submission.score)
         : ""
     );
+
     setGradeFeedback(submission.feedback || "");
     setError("");
     setSuccess("");
-  };
-
-  // =====================================
-  // HANDLE FORM INPUT
-  // =====================================
-
-  const handleFormChange = (e) => {
-    const { name, value } = e.target;
-
-    setForm((previous) => ({
-      ...previous,
-      [name]: name === "totalPoints" ? Number(value) : value
-    }));
   };
 
   // =====================================
@@ -336,11 +425,34 @@ function ActivitiesManagement() {
       return;
     }
 
+    if (!form.classId) {
+      setError("Please select a class.");
+      return;
+    }
+
     setSaving(true);
     setError("");
     setSuccess("");
 
     try {
+      let uploadedFile = {
+        fileUrl: "",
+        filePublicId: "",
+        fileName: "",
+        fileType: "",
+        fileSize: 0,
+        resourceType: ""
+      };
+
+      // Upload attachment only for Writing Workshop activities.
+      if (form.activityType === "writing" && selectedFile) {
+        setUploadingFile(true);
+
+        uploadedFile = await uploadWritingActivityFile(selectedFile);
+
+        setUploadingFile(false);
+      }
+
       await createActivity(
         currentUser.uid,
         form.classId,
@@ -351,7 +463,8 @@ function ActivitiesManagement() {
           activityType: form.activityType,
           totalPoints: form.totalPoints,
           dueDate: form.dueDate || null,
-          status
+          status,
+          ...uploadedFile
         }
       );
 
@@ -366,6 +479,7 @@ function ActivitiesManagement() {
         classId: classes[0]?.id || ""
       });
 
+      setSelectedFile(null);
       setShowCreateModal(false);
 
       setSuccess(
@@ -378,7 +492,26 @@ function ActivitiesManagement() {
       setError(err.message || "Unable to create activity.");
     } finally {
       setSaving(false);
+      setUploadingFile(false);
     }
+  };
+
+  // =====================================
+  // OPEN CREATE MODAL
+  // =====================================
+
+  const openCreateModal = () => {
+    setError("");
+    setSuccess("");
+    setSelectedFile(null);
+
+    setForm({
+      ...initialForm,
+      classId: classes[0]?.id || "",
+      activityType: activeTab === "writing" ? "writing" : "reading"
+    });
+
+    setShowCreateModal(true);
   };
 
   // =====================================
@@ -473,19 +606,19 @@ function ActivitiesManagement() {
           <h1>Activities & Assessments</h1>
 
           <p>
-            Create and manage learning activities, quizzes, and assessments.
+            Create and manage learning activities, assessments, and writing
+            assignments.
           </p>
         </div>
 
         <button
           className="activities-primary-btn"
-          onClick={() => {
-            setError("");
-            setSuccess("");
-            setShowCreateModal(true);
-          }}
+          onClick={openCreateModal}
         >
-          <span>+</span> Create Activity
+          <span>+</span>
+          {activeTab === "writing"
+            ? "Create Writing Assignment"
+            : "Create Activity"}
         </button>
       </div>
 
@@ -540,15 +673,42 @@ function ActivitiesManagement() {
         </div>
 
         <div className="activities-stat-card">
-          <div className="activities-stat-icon purple">▣</div>
+          <div className="activities-stat-icon purple">Aa</div>
 
           <div>
-            <p>Total Submissions</p>
-            <h2>{totalSubmissions}</h2>
-            <span>Student responses</span>
+            <p>Writing Assignments</p>
+            <h2>{writingCount}</h2>
+            <span>Writing Workshop activities</span>
           </div>
         </div>
 
+      </div>
+
+      {/* ACTIVITY TABS */}
+
+      <div className="activities-tabs">
+        <button
+          type="button"
+          className={activeTab === "activities" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("activities");
+            setTypeFilter("All Types");
+          }}
+        >
+          All Activities
+        </button>
+
+        <button
+          type="button"
+          className={activeTab === "writing" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("writing");
+            setTypeFilter("All Types");
+          }}
+        >
+          Writing Workshop
+          <span>{writingCount}</span>
+        </button>
       </div>
 
       {/* ACTIVITY LIST */}
@@ -557,10 +717,16 @@ function ActivitiesManagement() {
 
         <div className="activities-list-heading">
           <div>
-            <h2>Activity Library</h2>
+            <h2>
+              {activeTab === "writing"
+                ? "Writing Workshop Assignments"
+                : "Activity Library"}
+            </h2>
 
             <p>
-              View and manage your learning activities and assessments.
+              {activeTab === "writing"
+                ? "Create and manage writing assignments for your students."
+                : "View and manage your learning activities and assessments."}
             </p>
           </div>
 
@@ -595,16 +761,18 @@ function ActivitiesManagement() {
             <option>Grade 10</option>
           </select>
 
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-          >
-            <option value="All Types">All Types</option>
-            <option value="reading">Reading</option>
-            <option value="grammar">Grammar</option>
-            <option value="writing">Writing</option>
-            <option value="summarization">Summarization</option>
-          </select>
+          {activeTab === "activities" && (
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+            >
+              <option value="All Types">All Types</option>
+              <option value="reading">Reading</option>
+              <option value="grammar">Grammar</option>
+              <option value="writing">Writing</option>
+              <option value="summarization">Summarization</option>
+            </select>
+          )}
 
           <select
             value={statusFilter}
@@ -643,11 +811,12 @@ function ActivitiesManagement() {
 
                     <td>
                       <div className="activity-name-cell">
-                        <div className="activity-icon">Aa</div>
+                        <div className="activity-icon">
+                          {activity.activityType === "writing" ? "W" : "Aa"}
+                        </div>
 
                         <div>
                           <strong>{activity.title}</strong>
-
                           <span>{activity.id}</span>
                         </div>
                       </div>
@@ -657,6 +826,13 @@ function ActivitiesManagement() {
                       <span className="activity-type">
                         {getActivityTypeLabel(activity.activityType)}
                       </span>
+
+                      {activity.activityType === "writing" &&
+                        activity.fileUrl && (
+                          <span style={attachmentBadgeStyle}>
+                            Attachment
+                          </span>
+                        )}
                     </td>
 
                     <td>{getGradeLabel(activity.classId)}</td>
@@ -695,7 +871,9 @@ function ActivitiesManagement() {
               ) : (
                 <tr>
                   <td colSpan="7" className="activities-empty-state">
-                    No activities found. Try changing your search or filters.
+                    {activeTab === "writing"
+                      ? "No writing assignments found. Create your first Writing Workshop assignment."
+                      : "No activities found. Try changing your search or filters."}
                   </td>
                 </tr>
               )}
@@ -720,8 +898,17 @@ function ActivitiesManagement() {
 
             <div className="activity-modal-header">
               <div>
-                <span>NEW LEARNING ACTIVITY</span>
-                <h2>Create Activity</h2>
+                <span>
+                  {form.activityType === "writing"
+                    ? "WRITING WORKSHOP"
+                    : "NEW LEARNING ACTIVITY"}
+                </span>
+
+                <h2>
+                  {form.activityType === "writing"
+                    ? "Create Writing Assignment"
+                    : "Create Activity"}
+                </h2>
               </div>
 
               <button
@@ -763,7 +950,8 @@ function ActivitiesManagement() {
 
                   {classes.map((classItem) => (
                     <option key={classItem.id} value={classItem.id}>
-                      {classItem.className} - {classItem.gradeLevel} {classItem.section}
+                      {classItem.className} - {classItem.gradeLevel}{" "}
+                      {classItem.section}
                     </option>
                   ))}
                 </select>
@@ -774,7 +962,10 @@ function ActivitiesManagement() {
                   style={inputStyle}
                   name="activityType"
                   value={form.activityType}
-                  onChange={handleFormChange}
+                  onChange={(e) => {
+                    handleFormChange(e);
+                    setSelectedFile(null);
+                  }}
                   required
                 >
                   <option value="reading">Reading</option>
@@ -806,6 +997,58 @@ function ActivitiesManagement() {
                   rows="4"
                   required
                 />
+
+                {/* WRITING WORKSHOP ATTACHMENT */}
+
+                {form.activityType === "writing" && (
+                  <div style={fileUploadSectionStyle}>
+
+                    <label style={labelStyle}>
+                      Assignment Attachment
+                    </label>
+
+                    <p style={fileHelpStyle}>
+                      Upload a PDF, DOC, or DOCX file containing the writing
+                      material or assignment instructions. Maximum file size:
+                      15 MB.
+                    </p>
+
+                    <input
+                      id="writing-activity-file"
+                      type="file"
+                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      onChange={handleFileSelection}
+                      disabled={saving}
+                      style={fileInputStyle}
+                    />
+
+                    {selectedFile && (
+                      <div style={selectedFileStyle}>
+                        <div>
+                          <strong>{selectedFile.name}</strong>
+                          <span>
+                            {formatFileSize(selectedFile.size)}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={clearSelectedFile}
+                          disabled={saving}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+
+                    {!selectedFile && (
+                      <span style={noFileStyle}>
+                        No attachment selected. Uploading a file is optional.
+                      </span>
+                    )}
+
+                  </div>
+                )}
 
                 <label style={labelStyle}>Total Points *</label>
 
@@ -853,7 +1096,13 @@ function ActivitiesManagement() {
                   style={primaryButtonStyle}
                   disabled={saving || classes.length === 0}
                 >
-                  {saving ? "Saving..." : "Publish Activity"}
+                  {saving
+                    ? uploadingFile
+                      ? "Uploading File..."
+                      : "Saving..."
+                    : form.activityType === "writing"
+                      ? "Publish Assignment"
+                      : "Publish Activity"}
                 </button>
 
               </div>
@@ -930,6 +1179,35 @@ function ActivitiesManagement() {
               <h3>Student Instructions</h3>
 
               <p>{selectedActivity.instructions}</p>
+
+              {/* TEACHER ATTACHMENT */}
+
+              {selectedActivity.fileUrl && (
+                <div style={activityAttachmentStyle}>
+                  <h3>Assignment Attachment</h3>
+
+                  <div>
+                    <strong>
+                      {selectedActivity.fileName || "Attached assignment"}
+                    </strong>
+
+                    <span>
+                      {selectedActivity.fileType || "Document"}{" "}
+                      {selectedActivity.fileSize
+                        ? `• ${formatFileSize(selectedActivity.fileSize)}`
+                        : ""}
+                    </span>
+                  </div>
+
+                  <a
+                    href={selectedActivity.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    View / Download Attachment
+                  </a>
+                </div>
+              )}
 
               <div className="activity-information-grid">
 
@@ -1031,7 +1309,8 @@ function ActivitiesManagement() {
                             <strong>{getStudentName(submission)}</strong>
 
                             <span>
-                              Submitted: {formatSubmissionDate(submission.submittedAt)}
+                              Submitted:{" "}
+                              {formatSubmissionDate(submission.submittedAt)}
                             </span>
                           </div>
                         </div>
@@ -1118,7 +1397,8 @@ function ActivitiesManagement() {
                   <h4>Student Answer</h4>
 
                   <div className="teacher-student-answer-content">
-                    {selectedSubmission.answerText || "No written answer provided."}
+                    {selectedSubmission.answerText ||
+                      "No written answer provided."}
                   </div>
 
                   {selectedSubmission.fileUrl && (
@@ -1169,7 +1449,9 @@ function ActivitiesManagement() {
                         max={selectedActivity.totalPoints}
                         step="any"
                         value={gradeScore}
-                        disabled={selectedSubmission.status === "graded" || grading}
+                        disabled={
+                          selectedSubmission.status === "graded" || grading
+                        }
                         onChange={(e) => setGradeScore(e.target.value)}
                         placeholder="Enter score"
                         required
@@ -1188,7 +1470,9 @@ function ActivitiesManagement() {
                       style={textareaStyle}
                       rows="4"
                       value={gradeFeedback}
-                      disabled={selectedSubmission.status === "graded" || grading}
+                      disabled={
+                        selectedSubmission.status === "graded" || grading
+                      }
                       onChange={(e) => setGradeFeedback(e.target.value)}
                       placeholder="Write comments, corrections, or suggestions for the student..."
                     />
@@ -1332,6 +1616,66 @@ const secondaryButtonStyle = {
   fontSize: "11px",
   fontWeight: 600,
   cursor: "pointer"
+};
+
+const fileUploadSectionStyle = {
+  marginTop: "18px",
+  padding: "14px",
+  border: "1px dashed #b8c8d8",
+  borderRadius: "9px",
+  background: "#f8fafc"
+};
+
+const fileHelpStyle = {
+  margin: "0 0 12px",
+  color: "#64748b",
+  fontSize: "11px",
+  lineHeight: 1.6
+};
+
+const fileInputStyle = {
+  display: "block",
+  width: "100%",
+  fontSize: "11px",
+  color: "#34465a"
+};
+
+const selectedFileStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: "12px",
+  marginTop: "12px",
+  padding: "10px",
+  borderRadius: "7px",
+  background: "#ffffff",
+  border: "1px solid #dce5ed"
+};
+
+const noFileStyle = {
+  display: "block",
+  marginTop: "10px",
+  color: "#8290a0",
+  fontSize: "11px"
+};
+
+const attachmentBadgeStyle = {
+  display: "inline-block",
+  marginLeft: "6px",
+  padding: "3px 6px",
+  borderRadius: "4px",
+  background: "#edf4ff",
+  color: "#245a81",
+  fontSize: "9px",
+  fontWeight: 600
+};
+
+const activityAttachmentStyle = {
+  margin: "18px 0",
+  padding: "15px",
+  border: "1px solid #dce5ed",
+  borderRadius: "8px",
+  background: "#f8fafc"
 };
 
 export default ActivitiesManagement;

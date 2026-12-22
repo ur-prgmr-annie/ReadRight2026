@@ -16,7 +16,6 @@ import {
   ClipboardList,
   Search
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 
 import {
   saveGrammarPracticeAttempt
@@ -26,14 +25,17 @@ import {
   getPublishedGrammarPractices
 } from "../../firebase/grammarPracticeManagementService";
 
+import GrammarPracticeHistory from "./GrammarPracticeHistory";
+
 import "./StudentDashboard.css";
 import "./GrammarPractice.css";
 
 function GrammarPractice() {
-  const navigate = useNavigate();
-
   const [practices, setPractices] = useState([]);
   const [selectedPractice, setSelectedPractice] = useState(null);
+
+  const [activeTab, setActiveTab] = useState("practices");
+  const [historyRefresh, setHistoryRefresh] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -107,9 +109,9 @@ function GrammarPractice() {
   const selectedAnswer = answers[current];
   const isChecked = checked[current];
 
-  // Supports correctAnswer stored as either
-  // an option string or an option index.
   const getCorrectAnswerIndex = (question) => {
+    if (!question) return -1;
+
     if (typeof question.correctAnswer === "number") {
       return question.correctAnswer;
     }
@@ -181,11 +183,13 @@ function GrammarPractice() {
           selectedOption: question.options[selectedIndex],
           correctAnswer: correctIndex,
           correctOption: question.options[correctIndex],
-          isCorrect: selectedIndex === correctIndex
+          isCorrect: selectedIndex === correctIndex,explanation: question.explanation || ""
         };
       });
 
       await saveGrammarPracticeAttempt({
+        practiceId: selectedPractice.id,
+        practiceTitle: selectedPractice.title,
         category: selectedPractice.category,
         difficulty: selectedPractice.difficulty,
         totalQuestions: questions.length,
@@ -196,6 +200,10 @@ function GrammarPractice() {
       });
 
       setFinished(true);
+
+      // Refresh history after successful save.
+      setHistoryRefresh((previous) => previous + 1);
+
     } catch (error) {
       console.error("Save grammar practice error:", error);
 
@@ -249,20 +257,62 @@ function GrammarPractice() {
     );
   });
 
+  // =====================================
+  // MAIN RENDER
+  // =====================================
+
   return (
     <div className="student-page">
       <div className="grammar-practice-content">
 
         {/* =====================================
-            PRACTICE LIST
+            TABS
         ===================================== */}
 
-        {!selectedPractice ? (
+        {!selectedPractice && (
+          <div className="grammar-practice-tabs">
+            <button
+              type="button"
+              className={
+                activeTab === "practices" ? "active" : ""
+              }
+              onClick={() => setActiveTab("practices")}
+            >
+              <BookOpen size={17} />
+              Available Practices
+            </button>
+
+            <button
+              type="button"
+              className={
+                activeTab === "history" ? "active" : ""
+              }
+              onClick={() => setActiveTab("history")}
+            >
+              <ClipboardList size={17} />
+              My Practice History
+            </button>
+          </div>
+        )}
+
+        {/* =====================================
+            PRACTICE HISTORY TAB
+        ===================================== */}
+
+        {!selectedPractice && activeTab === "history" ? (
+          <GrammarPracticeHistory
+            key={historyRefresh}
+            embedded
+          />
+        ) : !selectedPractice ? (
+
           <>
             <button
               className="practice-back"
               type="button"
-              onClick={() => navigate("/student/grammar-lessons")}
+              onClick={() => {
+                setActiveTab("practices");
+              }}
             >
               <ArrowLeft size={16} />
               Back to Grammar Lessons
@@ -311,7 +361,9 @@ function GrammarPractice() {
             ) : loadError ? (
               <div className="practice-empty">
                 <AlertCircle size={30} />
+
                 <h3>Unable to Load Activities</h3>
+
                 <p>{loadError}</p>
 
                 <button
@@ -396,7 +448,9 @@ function GrammarPractice() {
               </section>
             )}
           </>
+
         ) : !finished ? (
+
           <>
             {/* =====================================
                 ACTIVE PRACTICE
@@ -462,14 +516,14 @@ function GrammarPractice() {
                   QUESTION {current + 1} OF {questions.length}
                 </div>
 
-                <h2>{exercise.question}</h2>
+                <h2>{exercise?.question}</h2>
 
                 <p className="exercise-instruction">
                   Select one correct answer.
                 </p>
 
                 <div className="exercise-options">
-                  {exercise.options.map((option, index) => {
+                  {(exercise?.options || []).map((option, index) => {
                     const selected = selectedAnswer === index;
                     const correct =
                       getCorrectAnswerIndex(exercise) === index;
@@ -650,7 +704,9 @@ function GrammarPractice() {
               </aside>
             </div>
           </>
+
         ) : (
+
           /* =====================================
              PRACTICE RESULTS
           ===================================== */

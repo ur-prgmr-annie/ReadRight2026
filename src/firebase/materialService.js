@@ -17,6 +17,13 @@ import { auth, db } from "./firebase";
 
 const MATERIALS_COLLECTION = "readingMaterials";
 
+const VALID_GRADE_LEVELS = [
+  "Grade 7",
+  "Grade 8",
+  "Grade 9",
+  "Grade 10"
+];
+
 const VALID_DIFFICULTIES = [
   "beginner",
   "intermediate",
@@ -79,6 +86,36 @@ const verifyTeacher = async (teacherId) => {
 };
 
 // =====================================
+// GET STUDENT GRADE LEVEL
+// =====================================
+
+export const getStudentGradeLevel = async () => {
+  const currentUser = getAuthenticatedUser();
+
+  const userRef = doc(db, "users", currentUser.uid);
+  const userSnapshot = await getDoc(userRef);
+
+  if (!userSnapshot.exists()) {
+    throw new Error("Student profile not found.");
+  }
+
+  const userData = userSnapshot.data();
+
+  if (
+    userData.role !== "student" ||
+    userData.status !== "active"
+  ) {
+    throw new Error("Only active students can access recommendations.");
+  }
+
+  if (!VALID_GRADE_LEVELS.includes(userData.gradeLevel)) {
+    throw new Error("Your grade level is missing or invalid. Please update your profile.");
+  }
+
+  return userData.gradeLevel;
+};
+
+// =====================================
 // VALIDATE CLOUDINARY FILE DATA
 // =====================================
 
@@ -92,7 +129,9 @@ const validateUploadedFile = (materialData) => {
     resourceType
   } = materialData;
 
-  const hasFile = Boolean(fileUrl || filePublicId || fileName || fileType);
+  const hasFile = Boolean(
+    fileUrl || filePublicId || fileName || fileType
+  );
 
   if (!hasFile) {
     return;
@@ -151,7 +190,7 @@ const validateMaterial = (materialData) => {
     throw new Error("Please select a grade level.");
   }
 
-  if (!["Grade 7", "Grade 8", "Grade 9", "Grade 10"].includes(gradeLevel)) {
+  if (!VALID_GRADE_LEVELS.includes(gradeLevel)) {
     throw new Error("Invalid grade level.");
   }
 
@@ -213,7 +252,6 @@ export const createReadingMaterial = async (
 
     imageUrl: materialData.imageUrl || "",
 
-    // CLOUDINARY FILE INFORMATION
     fileUrl: materialData.fileUrl || "",
     filePublicId: materialData.filePublicId || "",
     fileName: materialData.fileName || "",
@@ -259,9 +297,7 @@ export const getTeacherMaterials = async (teacherId) => {
 // =====================================
 
 export const getPublishedMaterials = async () => {
-  if (!auth.currentUser) {
-    throw new Error("You must be logged in.");
-  }
+  getAuthenticatedUser();
 
   const materialsQuery = query(
     collection(db, MATERIALS_COLLECTION),
@@ -275,13 +311,71 @@ export const getPublishedMaterials = async () => {
 };
 
 // =====================================
+// GET RECOMMENDED MATERIALS
+// MATCHING THE STUDENT'S GRADE LEVEL
+// =====================================
+
+export const getRecommendedMaterials = async () => {
+  const studentGradeLevel = await getStudentGradeLevel();
+
+  const materialsQuery = query(
+    collection(db, MATERIALS_COLLECTION),
+    where("status", "==", "published"),
+    where("gradeLevel", "==", studentGradeLevel),
+    orderBy("createdAt", "desc")
+  );
+
+  const snapshot = await getDocs(materialsQuery);
+
+  return snapshot.docs.map(formatMaterial);
+};
+
+// =====================================
+// GET MATERIALS BY SELECTED GRADE LEVEL
+// STUDENTS CAN EXPLORE OTHER GRADES
+// =====================================
+
+export const getMaterialsByGradeLevel = async (gradeLevel) => {
+  getAuthenticatedUser();
+
+  if (!VALID_GRADE_LEVELS.includes(gradeLevel)) {
+    throw new Error("Invalid grade level selected.");
+  }
+
+  const materialsQuery = query(
+    collection(db, MATERIALS_COLLECTION),
+    where("status", "==", "published"),
+    where("gradeLevel", "==", gradeLevel),
+    orderBy("createdAt", "desc")
+  );
+
+  const snapshot = await getDocs(materialsQuery);
+
+  return snapshot.docs.map(formatMaterial);
+};
+
+// =====================================
+// GET MATERIALS GROUPED BY GRADE LEVEL
+// =====================================
+
+export const getPublishedMaterialsByGrade = async () => {
+  const materials = await getPublishedMaterials();
+
+  return VALID_GRADE_LEVELS.reduce((groups, gradeLevel) => {
+    groups[gradeLevel] = materials.filter(
+      (material) => material.gradeLevel === gradeLevel
+    );
+
+    return groups;
+  }, {});
+};
+
+// =====================================
 // GET MATERIAL BY ID
 // =====================================
 
 export const getMaterialById = async (materialId) => {
-  if (!auth.currentUser) {
-    throw new Error("You must be logged in.");
-  }
+  getAuthenticatedUser();
 
   if (!materialId || typeof materialId !== "string") {
     throw new Error("A valid material ID is required.");
@@ -364,8 +458,6 @@ export const updateReadingMaterial = async (
     "estimatedReadingTime",
     "imageUrl",
     "status",
-
-    // CLOUDINARY FILE INFORMATION
     "fileUrl",
     "filePublicId",
     "fileName",

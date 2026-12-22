@@ -4,6 +4,10 @@ import { useAuth } from "../../context/AuthContext";
 import {
   getTeacherGrammarLessons,
   createGrammarLesson,
+  updateGrammarLesson,
+  publishGrammarLesson,
+  archiveGrammarLesson,
+  deleteGrammarLesson,
 } from "../../firebase/grammarLessonService";
 import "./GrammarLessonsManagement.css";
 
@@ -45,6 +49,7 @@ function GrammarLessonsManagement() {
   const [lessons, setLessons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [actionLoading, setActionLoading] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -54,7 +59,9 @@ function GrammarLessonsManagement() {
   const [statusFilter, setStatusFilter] = useState("All Status");
 
   const [selectedLesson, setSelectedLesson] = useState(null);
+  const [editingLesson, setEditingLesson] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [formError, setFormError] = useState("");
 
@@ -154,6 +161,10 @@ function GrammarLessonsManagement() {
     (lesson) => lesson.status === "Draft"
   ).length;
 
+  const archivedCount = lessons.filter(
+    (lesson) => lesson.status === "Archived"
+  ).length;
+
   // =====================================
   // FORM HANDLERS
   // =====================================
@@ -168,9 +179,31 @@ function GrammarLessonsManagement() {
   };
 
   const openCreateModal = () => {
+    setEditingLesson(null);
     setFormData(INITIAL_FORM);
     setFormError("");
     setSuccess("");
+    setShowCreateModal(true);
+  };
+
+  const openEditModal = (lesson) => {
+    setEditingLesson(lesson);
+    setFormError("");
+    setSuccess("");
+
+    setFormData({
+      title: lesson.title || "",
+      category: lesson.category || "",
+      gradeLevel: lesson.gradeLevel || "",
+      difficulty: lesson.difficulty || "beginner",
+      duration: String(
+        Number.parseInt(lesson.duration, 10) || 30
+      ),
+      description: lesson.description || "",
+      content: lesson.content || "",
+    });
+
+    setSelectedLesson(null);
     setShowCreateModal(true);
   };
 
@@ -178,15 +211,16 @@ function GrammarLessonsManagement() {
     if (saving) return;
 
     setShowCreateModal(false);
+    setEditingLesson(null);
     setFormData(INITIAL_FORM);
     setFormError("");
   };
 
   // =====================================
-  // CREATE LESSON
+  // CREATE / UPDATE LESSON
   // =====================================
 
-  const handleCreateLesson = async (status) => {
+  const handleSaveLesson = async (status = "published") => {
     setFormError("");
     setSuccess("");
 
@@ -214,42 +248,154 @@ function GrammarLessonsManagement() {
       return;
     }
 
+    const lessonData = {
+      ...formData,
+      duration: Number(formData.duration),
+    };
+
     try {
       setSaving(true);
 
-      await createGrammarLesson(currentUser.uid, {
-        ...formData,
-        duration: Number(formData.duration),
-        status,
-      });
+      if (editingLesson) {
+        await updateGrammarLesson(
+          currentUser.uid,
+          editingLesson.id,
+          lessonData
+        );
 
-      setSuccess(
-        status === "published"
-          ? "Grammar lesson published successfully!"
-          : "Grammar lesson saved as draft successfully!"
-      );
+        setSuccess("Grammar lesson updated successfully!");
+      } else {
+        await createGrammarLesson(currentUser.uid, {
+          ...lessonData,
+          status,
+        });
+
+        setSuccess(
+          status === "published"
+            ? "Grammar lesson published successfully!"
+            : "Grammar lesson saved as draft successfully!"
+        );
+      }
 
       setShowCreateModal(false);
+      setEditingLesson(null);
       setFormData(INITIAL_FORM);
 
       await loadLessons();
     } catch (err) {
-      console.error("Create grammar lesson error:", err);
+      console.error("Save grammar lesson error:", err);
+
       setFormError(
-        err.message || "Unable to create grammar lesson. Please try again."
+        err.message || "Unable to save grammar lesson. Please try again."
       );
     } finally {
       setSaving(false);
     }
   };
 
+  // =====================================
+  // PUBLISH LESSON
+  // =====================================
+
+  const handlePublishLesson = async (lesson) => {
+    if (!currentUser?.uid) return;
+
+    if (!window.confirm(`Publish "${lesson.title}"?`)) return;
+
+    try {
+      setActionLoading(lesson.id);
+      setError("");
+      setSuccess("");
+
+      await publishGrammarLesson(currentUser.uid, lesson.id);
+
+      setSuccess("Grammar lesson published successfully!");
+      await loadLessons();
+    } catch (err) {
+      console.error("Publish lesson error:", err);
+      setError(err.message || "Unable to publish lesson.");
+    } finally {
+      setActionLoading("");
+    }
+  };
+
+  // =====================================
+  // ARCHIVE LESSON
+  // =====================================
+
+  const handleArchiveLesson = async (lesson) => {
+    if (!currentUser?.uid) return;
+
+    if (!window.confirm(`Archive "${lesson.title}"?`)) return;
+
+    try {
+      setActionLoading(lesson.id);
+      setError("");
+      setSuccess("");
+
+      await archiveGrammarLesson(currentUser.uid, lesson.id);
+
+      setSuccess("Grammar lesson archived successfully!");
+      setSelectedLesson(null);
+
+      await loadLessons();
+    } catch (err) {
+      console.error("Archive lesson error:", err);
+      setError(err.message || "Unable to archive lesson.");
+    } finally {
+      setActionLoading("");
+    }
+  };
+
+  // =====================================
+  // DELETE LESSON
+  // =====================================
+
+  const handleDeleteLesson = async (lesson) => {
+    if (!currentUser?.uid) return;
+
+    if (
+      !window.confirm(
+        `Are you sure you want to permanently delete "${lesson.title}"? This action cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setActionLoading(lesson.id);
+      setError("");
+      setSuccess("");
+
+      await deleteGrammarLesson(currentUser.uid, lesson.id);
+
+      setSuccess("Grammar lesson deleted successfully!");
+      setSelectedLesson(null);
+
+      await loadLessons();
+    } catch (err) {
+      console.error("Delete lesson error:", err);
+      setError(err.message || "Unable to delete lesson.");
+    } finally {
+      setActionLoading("");
+    }
+  };
+
+  // =====================================
+  // RENDER
+  // =====================================
+
   return (
     <div className="grammar-management-page">
       {/* PAGE HEADER */}
       <div className="grammar-management-header">
         <div>
-          <span className="grammar-management-label">TEACHER PORTAL</span>
+          <span className="grammar-management-label">
+            TEACHER PORTAL
+          </span>
+
           <h1>Grammar Lessons</h1>
+
           <p>
             Create, organize, and manage grammar lessons for Grades 7–10.
           </p>
@@ -266,6 +412,12 @@ function GrammarLessonsManagement() {
       {success && (
         <div className="grammar-success-message" role="status">
           {success}
+        </div>
+      )}
+
+      {error && !loading && (
+        <div className="grammar-form-error" role="alert">
+          {error}
         </div>
       )}
 
@@ -301,9 +453,9 @@ function GrammarLessonsManagement() {
         <div className="grammar-stat-card">
           <div className="grammar-stat-icon purple">▣</div>
           <div>
-            <p>Grade Levels</p>
-            <h2>4</h2>
-            <span>Grades 7 to 10</span>
+            <p>Archived</p>
+            <h2>{archivedCount}</h2>
+            <span>Archived lessons</span>
           </div>
         </div>
       </div>
@@ -313,7 +465,9 @@ function GrammarLessonsManagement() {
         <div className="grammar-list-heading">
           <div>
             <h2>Grammar Lesson Library</h2>
-            <p>Manage and preview your grammar learning resources.</p>
+            <p>
+              Manage and preview your grammar learning resources.
+            </p>
           </div>
 
           <span className="grammar-result-count">
@@ -325,6 +479,7 @@ function GrammarLessonsManagement() {
         <div className="grammar-filter-toolbar">
           <div className="grammar-search-box">
             <span>⌕</span>
+
             <input
               type="text"
               placeholder="Search lessons by title or ID..."
@@ -349,6 +504,7 @@ function GrammarLessonsManagement() {
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
             <option>All Categories</option>
+
             {categories.map((category) => (
               <option key={category}>{category}</option>
             ))}
@@ -391,6 +547,7 @@ function GrammarLessonsManagement() {
                   <td colSpan="6" className="grammar-empty-state">
                     {error}
                     <br />
+
                     <button
                       className="grammar-view-btn"
                       onClick={loadLessons}
@@ -404,9 +561,13 @@ function GrammarLessonsManagement() {
                   <tr key={lesson.id}>
                     <td>
                       <div className="grammar-lesson-cell">
-                        <div className="grammar-lesson-icon">Aa</div>
+                        <div className="grammar-lesson-icon">
+                          Aa
+                        </div>
+
                         <div>
                           <strong>{lesson.title}</strong>
+
                           <span>
                             {lesson.id} · {lesson.level}
                           </span>
@@ -420,23 +581,58 @@ function GrammarLessonsManagement() {
 
                     <td>
                       <span
-                        className={`grammar-status ${
-                          lesson.status === "Published"
-                            ? "published"
-                            : "draft"
-                        }`}
+                        className={`grammar-status ${lesson.status.toLowerCase()}`}
                       >
                         {lesson.status}
                       </span>
                     </td>
 
                     <td>
-                      <button
-                        className="grammar-view-btn"
-                        onClick={() => setSelectedLesson(lesson)}
-                      >
-                        View Lesson
-                      </button>
+                      <div className="grammar-action-buttons">
+                        <button
+                          className="grammar-view-btn"
+                          onClick={() => setSelectedLesson(lesson)}
+                        >
+                          View
+                        </button>
+
+                        <button
+                          className="grammar-view-btn"
+                          onClick={() => openEditModal(lesson)}
+                        >
+                          Edit
+                        </button>
+
+                        {lesson.status !== "Published" && (
+                          <button
+                            className="grammar-view-btn"
+                            disabled={actionLoading === lesson.id}
+                            onClick={() => handlePublishLesson(lesson)}
+                          >
+                            Publish
+                          </button>
+                        )}
+
+                        {lesson.status !== "Archived" && (
+                          <button
+                            className="grammar-view-btn"
+                            disabled={actionLoading === lesson.id}
+                            onClick={() => handleArchiveLesson(lesson)}
+                          >
+                            Archive
+                          </button>
+                        )}
+
+                        <button
+                          className="grammar-view-btn"
+                          disabled={actionLoading === lesson.id}
+                          onClick={() => handleDeleteLesson(lesson)}
+                        >
+                          {actionLoading === lesson.id
+                            ? "Processing..."
+                            : "Delete"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -454,7 +650,7 @@ function GrammarLessonsManagement() {
         </div>
       </div>
 
-      {/* CREATE LESSON MODAL */}
+      {/* CREATE / EDIT LESSON MODAL */}
       {showCreateModal && (
         <div
           className="grammar-modal-overlay"
@@ -467,7 +663,12 @@ function GrammarLessonsManagement() {
             <div className="grammar-modal-header">
               <div>
                 <span>TEACHER PORTAL</span>
-                <h2>Create Grammar Lesson</h2>
+
+                <h2>
+                  {editingLesson
+                    ? "Edit Grammar Lesson"
+                    : "Create Grammar Lesson"}
+                </h2>
               </div>
 
               <button
@@ -481,7 +682,7 @@ function GrammarLessonsManagement() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleCreateLesson("published");
+                handleSaveLesson("published");
               }}
             >
               <div className="grammar-create-form">
@@ -492,7 +693,10 @@ function GrammarLessonsManagement() {
                 )}
 
                 <div className="grammar-form-group">
-                  <label htmlFor="grammar-title">Lesson Title *</label>
+                  <label htmlFor="grammar-title">
+                    Lesson Title *
+                  </label>
+
                   <input
                     id="grammar-title"
                     name="title"
@@ -507,7 +711,10 @@ function GrammarLessonsManagement() {
 
                 <div className="grammar-form-row">
                   <div className="grammar-form-group">
-                    <label htmlFor="grammar-category">Category *</label>
+                    <label htmlFor="grammar-category">
+                      Category *
+                    </label>
+
                     <input
                       id="grammar-category"
                       name="category"
@@ -521,7 +728,10 @@ function GrammarLessonsManagement() {
                   </div>
 
                   <div className="grammar-form-group">
-                    <label htmlFor="grammar-grade">Grade Level *</label>
+                    <label htmlFor="grammar-grade">
+                      Grade Level *
+                    </label>
+
                     <select
                       id="grammar-grade"
                       name="gradeLevel"
@@ -543,6 +753,7 @@ function GrammarLessonsManagement() {
                     <label htmlFor="grammar-difficulty">
                       Difficulty Level *
                     </label>
+
                     <select
                       id="grammar-difficulty"
                       name="difficulty"
@@ -560,6 +771,7 @@ function GrammarLessonsManagement() {
                     <label htmlFor="grammar-duration">
                       Duration (minutes) *
                     </label>
+
                     <input
                       id="grammar-duration"
                       name="duration"
@@ -577,6 +789,7 @@ function GrammarLessonsManagement() {
                   <label htmlFor="grammar-description">
                     Lesson Description *
                   </label>
+
                   <textarea
                     id="grammar-description"
                     name="description"
@@ -590,7 +803,10 @@ function GrammarLessonsManagement() {
                 </div>
 
                 <div className="grammar-form-group">
-                  <label htmlFor="grammar-content">Lesson Content *</label>
+                  <label htmlFor="grammar-content">
+                    Lesson Content *
+                  </label>
+
                   <textarea
                     id="grammar-content"
                     name="content"
@@ -609,20 +825,23 @@ function GrammarLessonsManagement() {
                 </span>
 
                 <div>
-                  <button
-                    type="button"
-                    onClick={() => handleCreateLesson("draft")}
-                    disabled={saving}
-                    className="grammar-save-draft-btn"
-                  >
-                    {saving ? "Saving..." : "Save as Draft"}
-                  </button>
+                  {!editingLesson && (
+                    <button
+                      type="button"
+                      onClick={() => handleSaveLesson("draft")}
+                      disabled={saving}
+                      className="grammar-save-draft-btn"
+                    >
+                      {saving ? "Saving..." : "Save as Draft"}
+                    </button>
+                  )}
 
-                  <button
-                    type="submit"
-                    disabled={saving}
-                  >
-                    {saving ? "Publishing..." : "Publish Lesson"}
+                  <button type="submit" disabled={saving}>
+                    {saving
+                      ? "Saving..."
+                      : editingLesson
+                        ? "Save Changes"
+                        : "Publish Lesson"}
                   </button>
                 </div>
               </div>
@@ -647,7 +866,9 @@ function GrammarLessonsManagement() {
                 <h2>{selectedLesson.title}</h2>
               </div>
 
-              <button onClick={() => setSelectedLesson(null)}>×</button>
+              <button onClick={() => setSelectedLesson(null)}>
+                ×
+              </button>
             </div>
 
             <div className="grammar-preview-meta">
@@ -658,11 +879,7 @@ function GrammarLessonsManagement() {
               <span>{selectedLesson.duration}</span>
 
               <span
-                className={`grammar-status ${
-                  selectedLesson.status === "Published"
-                    ? "published"
-                    : "draft"
-                }`}
+                className={`grammar-status ${selectedLesson.status.toLowerCase()}`}
               >
                 {selectedLesson.status}
               </span>
@@ -673,7 +890,9 @@ function GrammarLessonsManagement() {
               <p>{selectedLesson.description}</p>
 
               <h3>Lesson Content</h3>
-              <p>{selectedLesson.content}</p>
+              <p style={{ whiteSpace: "pre-wrap" }}>
+                {selectedLesson.content}
+              </p>
             </div>
 
             <div className="grammar-modal-footer">
@@ -682,9 +901,20 @@ function GrammarLessonsManagement() {
                 <strong>{selectedLesson.date}</strong>
               </div>
 
-              <button onClick={() => setSelectedLesson(null)}>
-                Close Preview
-              </button>
+              <div className="grammar-action-buttons">
+                <button
+                  className="grammar-view-btn"
+                  onClick={() => openEditModal(selectedLesson)}
+                >
+                  Edit Lesson
+                </button>
+
+                <button
+                  onClick={() => setSelectedLesson(null)}
+                >
+                  Close Preview
+                </button>
+              </div>
             </div>
           </div>
         </div>
