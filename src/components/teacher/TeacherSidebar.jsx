@@ -72,7 +72,7 @@ const teacherMenuItems = [
   }
 ];
 
-function TeacherSidebar() {
+function TeacherSidebar({ onNavigate }) {
   const { userProfile, currentUser, loading } = useAuth();
 
   const teacherName = userProfile
@@ -134,6 +134,7 @@ function TeacherSidebar() {
               key={item.name}
               to={item.path}
               end
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `teacher-sidebar-link ${isActive ? "active" : ""}`
               }
@@ -155,6 +156,7 @@ function TeacherSidebar() {
         <NavLink
           to="/teacher/profile"
           end
+          onClick={onNavigate}
           className={({ isActive }) =>
             `teacher-sidebar-link ${isActive ? "active" : ""}`
           }
@@ -166,6 +168,7 @@ function TeacherSidebar() {
         <NavLink
           to="/teacher/settings"
           end
+          onClick={onNavigate}
           className={({ isActive }) =>
             `teacher-sidebar-link ${isActive ? "active" : ""}`
           }

@@ -5,6 +5,7 @@ import { getTeacherClasses } from "../../firebase/classService";
 
 import {
   createActivity,
+  updateActivity,
   getTeacherActivities,
   getTeacherActivitySubmissions,
   gradeActivitySubmission,
@@ -46,6 +47,7 @@ function ActivitiesManagement() {
   const [gradeFeedback, setGradeFeedback] = useState("");
 
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingActivity, setEditingActivity] = useState(null);
   const [form, setForm] = useState(initialForm);
 
   const [selectedFile, setSelectedFile] = useState(null);
@@ -148,8 +150,8 @@ function ActivitiesManagement() {
 
       const matchesTab =
         activeTab === "writing"
-          ? activityType === "writing"
-          : activityType !== "writing";
+          ? activityType === "writing" || activityType === "summarization"
+          : activityType !== "writing" && activityType !== "summarization";
 
       return (
         matchesSearch &&
@@ -182,7 +184,7 @@ function ActivitiesManagement() {
   ).length;
 
   const writingCount = activities.filter(
-    (activity) => activity.activityType === "writing"
+    (activity) => activity.activityType === "writing" || activity.activityType === "summarization"
   ).length;
 
   const totalSubmissions = activities.reduce(
@@ -444,8 +446,7 @@ function ActivitiesManagement() {
         resourceType: ""
       };
 
-      // Upload attachment only for Writing Workshop activities.
-      if (form.activityType === "writing" && selectedFile) {
+      if (selectedFile) {
         setUploadingFile(true);
 
         uploadedFile = await uploadWritingActivityFile(selectedFile);
@@ -494,6 +495,64 @@ function ActivitiesManagement() {
       setSaving(false);
       setUploadingFile(false);
     }
+  };
+
+  const handleSaveActivity = async (e, status = "published") => {
+    e.preventDefault();
+    if (!currentUser || !editingActivity) return;
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      let uploadedFile = {};
+      if (selectedFile) {
+        setUploadingFile(true);
+        uploadedFile = await uploadWritingActivityFile(selectedFile);
+      }
+      await updateActivity(currentUser.uid, editingActivity.id, {
+        title: form.title,
+        description: form.description,
+        instructions: form.instructions,
+        activityType: form.activityType,
+        totalPoints: form.totalPoints,
+        dueDate: form.dueDate || null,
+        status,
+        ...uploadedFile
+      });
+      const updatedActivities = await getTeacherActivities(currentUser.uid);
+      setActivities(updatedActivities);
+      setShowCreateModal(false);
+      setEditingActivity(null);
+      setSelectedFile(null);
+      setSuccess("Activity updated successfully.");
+    } catch (err) {
+      setError(err.message || "Unable to update activity.");
+    } finally {
+      setSaving(false);
+      setUploadingFile(false);
+    }
+  };
+
+  const openEditModal = (activity) => {
+    const dueDate = activity.dueDate?.toDate
+      ? activity.dueDate.toDate()
+      : activity.dueDate ? new Date(activity.dueDate) : null;
+    setEditingActivity(activity);
+    setForm({
+      title: activity.title || "",
+      description: activity.description || "",
+      instructions: activity.instructions || "",
+      classId: activity.classId || "",
+      activityType: activity.activityType || "reading",
+      totalPoints: Number(activity.totalPoints) || 10,
+      dueDate: dueDate && !Number.isNaN(dueDate.getTime())
+        ? `${dueDate.getFullYear()}-${String(dueDate.getMonth() + 1).padStart(2, "0")}-${String(dueDate.getDate()).padStart(2, "0")}`
+        : ""
+    });
+    setSelectedFile(null);
+    setError("");
+    setSuccess("");
+    setShowCreateModal(true);
   };
 
   // =====================================
@@ -606,8 +665,8 @@ function ActivitiesManagement() {
           <h1>Activities & Assessments</h1>
 
           <p>
-            Create and manage learning activities, assessments, and writing
-            assignments.
+            Create and manage learning activities, assessments, writing, and
+            summarization assignments.
           </p>
         </div>
 
@@ -676,9 +735,9 @@ function ActivitiesManagement() {
           <div className="activities-stat-icon purple">Aa</div>
 
           <div>
-            <p>Writing Assignments</p>
+            <p>Workshop Assignments</p>
             <h2>{writingCount}</h2>
-            <span>Writing Workshop activities</span>
+            <span>Writing and summarization activities</span>
           </div>
         </div>
 
@@ -725,7 +784,7 @@ function ActivitiesManagement() {
 
             <p>
               {activeTab === "writing"
-                ? "Create and manage writing assignments for your students."
+                ? "Create and manage writing and summarization assignments for your students."
                 : "View and manage your learning activities and assessments."}
             </p>
           </div>
@@ -812,7 +871,11 @@ function ActivitiesManagement() {
                     <td>
                       <div className="activity-name-cell">
                         <div className="activity-icon">
-                          {activity.activityType === "writing" ? "W" : "Aa"}
+                          {activity.activityType === "writing"
+                            ? "W"
+                            : activity.activityType === "summarization"
+                              ? "S"
+                              : "Aa"}
                         </div>
 
                         <div>
@@ -827,12 +890,11 @@ function ActivitiesManagement() {
                         {getActivityTypeLabel(activity.activityType)}
                       </span>
 
-                      {activity.activityType === "writing" &&
-                        activity.fileUrl && (
-                          <span style={attachmentBadgeStyle}>
-                            Attachment
-                          </span>
-                        )}
+                      {activity.fileUrl && (
+                        <span style={attachmentBadgeStyle}>
+                          Attachment
+                        </span>
+                      )}
                     </td>
 
                     <td>{getGradeLabel(activity.classId)}</td>
@@ -858,12 +920,20 @@ function ActivitiesManagement() {
                     </td>
 
                     <td>
-                      <button
-                        className="activity-view-btn"
-                        onClick={() => handleViewActivity(activity)}
-                      >
-                        View Details
-                      </button>
+                      <div className="activity-row-actions">
+                        <button
+                          className="activity-view-btn"
+                          onClick={() => openEditModal(activity)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="activity-view-btn"
+                          onClick={() => handleViewActivity(activity)}
+                        >
+                          View Details
+                        </button>
+                      </div>
                     </td>
 
                   </tr>
@@ -872,7 +942,7 @@ function ActivitiesManagement() {
                 <tr>
                   <td colSpan="7" className="activities-empty-state">
                     {activeTab === "writing"
-                      ? "No writing assignments found. Create your first Writing Workshop assignment."
+                      ? "No writing or summarization assignments found. Create your first Workshop assignment."
                       : "No activities found. Try changing your search or filters."}
                   </td>
                 </tr>
@@ -884,7 +954,7 @@ function ActivitiesManagement() {
         </div>
       </div>
 
-      {/* CREATE ACTIVITY MODAL */}
+      {/* CREATE OR EDIT ACTIVITY MODAL */}
 
       {showCreateModal && (
         <div
@@ -906,8 +976,8 @@ function ActivitiesManagement() {
 
                 <h2>
                   {form.activityType === "writing"
-                    ? "Create Writing Assignment"
-                    : "Create Activity"}
+                    ? (editingActivity ? "Edit Writing Assignment" : "Create Writing Assignment")
+                    : (editingActivity ? "Edit Activity" : "Create Activity")}
                 </h2>
               </div>
 
@@ -921,7 +991,9 @@ function ActivitiesManagement() {
             </div>
 
             <form
-              onSubmit={(e) => handleCreateActivity(e, "published")}
+              onSubmit={(e) => editingActivity
+                ? handleSaveActivity(e, "published")
+                : handleCreateActivity(e, "published")}
             >
 
               <div className="activity-modal-content">
@@ -937,7 +1009,7 @@ function ActivitiesManagement() {
                   required
                 />
 
-                <label style={labelStyle}>Class *</label>
+                {!editingActivity && <><label style={labelStyle}>Class *</label>
 
                 <select
                   style={inputStyle}
@@ -954,7 +1026,7 @@ function ActivitiesManagement() {
                       {classItem.section}
                     </option>
                   ))}
-                </select>
+                </select></>}
 
                 <label style={labelStyle}>Activity Type *</label>
 
@@ -998,23 +1070,26 @@ function ActivitiesManagement() {
                   required
                 />
 
-                {/* WRITING WORKSHOP ATTACHMENT */}
-
-                {form.activityType === "writing" && (
-                  <div style={fileUploadSectionStyle}>
+                <div style={fileUploadSectionStyle}>
 
                     <label style={labelStyle}>
-                      Assignment Attachment
+                      Activity Attachment
                     </label>
 
                     <p style={fileHelpStyle}>
-                      Upload a PDF, DOC, or DOCX file containing the writing
-                      material or assignment instructions. Maximum file size:
+                      Upload a PDF, DOC, or DOCX file for students to use with
+                      this activity. Maximum file size:
                       15 MB.
                     </p>
 
+                    {editingActivity?.fileUrl && !selectedFile && (
+                      <p style={fileHelpStyle}>
+                        Current file: <a href={editingActivity.fileUrl} target="_blank" rel="noreferrer">{editingActivity.fileName || "View uploaded file"}</a>. Choose a file below to replace it.
+                      </p>
+                    )}
+
                     <input
-                      id="writing-activity-file"
+                      id="activity-attachment-file"
                       type="file"
                       accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                       onChange={handleFileSelection}
@@ -1032,6 +1107,7 @@ function ActivitiesManagement() {
                         </div>
 
                         <button
+                          className="activity-attachment-remove-btn"
                           type="button"
                           onClick={clearSelectedFile}
                           disabled={saving}
@@ -1041,14 +1117,13 @@ function ActivitiesManagement() {
                       </div>
                     )}
 
-                    {!selectedFile && (
+                    {!selectedFile && !editingActivity?.fileUrl && (
                       <span style={noFileStyle}>
                         No attachment selected. Uploading a file is optional.
                       </span>
                     )}
 
-                  </div>
-                )}
+                </div>
 
                 <label style={labelStyle}>Total Points *</label>
 
@@ -1082,7 +1157,7 @@ function ActivitiesManagement() {
                   style={secondaryButtonStyle}
                   disabled={saving}
                   onClick={() =>
-                    handleCreateActivity(
+                    (editingActivity ? handleSaveActivity : handleCreateActivity)(
                       { preventDefault: () => {} },
                       "draft"
                     )
@@ -1100,7 +1175,9 @@ function ActivitiesManagement() {
                     ? uploadingFile
                       ? "Uploading File..."
                       : "Saving..."
-                    : form.activityType === "writing"
+                    : editingActivity
+                      ? "Save Changes"
+                      : form.activityType === "writing"
                       ? "Publish Assignment"
                       : "Publish Activity"}
                 </button>

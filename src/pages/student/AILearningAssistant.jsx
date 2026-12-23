@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bot,
   Send,
@@ -18,9 +18,98 @@ import {
   Menu,
 } from "lucide-react";
 
+import { useAuth } from "../../context/AuthContext";
 
 import "./StudentDashboard.css";
 import "./AILearningAssistant.css";
+
+const API_URL = "http://localhost:3000";
+const MAX_MESSAGE_LENGTH = 2500;
+const MAX_HISTORY_MESSAGES = 12;
+
+const createId = (prefix = "message") =>
+  `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+const makeInitialMessages = () => [
+  {
+    id: createId("welcome"),
+    role: "assistant",
+    text: "Hello! I'm your ReadRight Learning Assistant. 👋",
+    time: "Just now",
+  },
+  {
+    id: createId("intro"),
+    role: "assistant",
+    text:
+      "I'm here to help you understand reading passages, learn grammar rules, improve your writing, and practice your English skills.\n\nWhat would you like to learn today?",
+    time: "Just now",
+  },
+];
+
+const makeChat = () => ({
+  id: createId("chat"),
+  title: "New conversation",
+  messages: makeInitialMessages(),
+  updatedAt: Date.now(),
+});
+
+const normalizeMessage = (message) => {
+  if (!message || typeof message !== "object") {
+    return null;
+  }
+
+  if (!["user", "assistant"].includes(message.role)) {
+    return null;
+  }
+
+  if (typeof message.text !== "string") {
+    return null;
+  }
+
+  const text = message.text.trim();
+
+  if (!text || text.length > MAX_MESSAGE_LENGTH) {
+    return null;
+  }
+
+  return {
+    id: message.id || createId(message.role),
+    role: message.role,
+    text,
+    time:
+      typeof message.time === "string"
+        ? message.time
+        : "Just now",
+  };
+};
+
+const normalizeChat = (chat) => {
+  if (!chat || typeof chat !== "object" || !chat.id) {
+    return null;
+  }
+
+  const messages = Array.isArray(chat.messages)
+    ? chat.messages
+        .map(normalizeMessage)
+        .filter(Boolean)
+    : [];
+
+  return {
+    id: String(chat.id),
+    title:
+      typeof chat.title === "string"
+        ? chat.title
+        : "New conversation",
+    messages:
+      messages.length > 0
+        ? messages
+        : makeInitialMessages(),
+    updatedAt:
+      typeof chat.updatedAt === "number"
+        ? chat.updatedAt
+        : Date.now(),
+  };
+};
 
 const suggestions = [
   {
@@ -53,321 +142,624 @@ const suggestions = [
   },
 ];
 
-const initialMessages = [
-  {
-    id: 1,
-    role: "assistant",
-    text: "Hello! I'm your ReadRight Learning Assistant. 👋",
-    time: "Just now",
-  },
-  {
-    id: 2,
-    role: "assistant",
-    text: "I'm here to help you understand reading passages, learn grammar rules, improve your writing, and practice your English skills.\n\nWhat would you like to learn today?",
-    time: "Just now",
-  },
-];
-
-function getMockResponse(question) {
-  const q = question.toLowerCase();
-
-  if (q.includes("subject-verb") || q.includes("agreement")) {
-    return "Subject-verb agreement means that the subject and verb in a sentence must agree in number.\n\n**Here are some examples:**\n\n• Singular subject: She **reads** a book.\n• Plural subject: They **read** books.\n\n**Remember:** Singular subjects generally use singular verbs, while plural subjects use plural verbs. Try identifying the subject first before choosing the correct verb!";
-  }
-
-  if (q.includes("reading") || q.includes("comprehension")) {
-    return "Reading comprehension is the ability to understand and interpret what you read.\n\nHere are four helpful strategies:\n\n1. **Preview the text** – Look at the title and headings.\n2. **Identify the main idea** – Ask yourself what the passage is mostly about.\n3. **Find supporting details** – Look for facts and examples that explain the main idea.\n4. **Summarize** – Explain what you have read using your own words.\n\nWould you like to practice these strategies with a short passage?";
-  }
-
-  if (q.includes("paragraph") || q.includes("writing")) {
-    return "A good paragraph focuses on one main idea and explains it clearly.\n\nYou can follow this simple structure:\n\n1. **Topic sentence** – Introduces the main idea.\n2. **Supporting sentences** – Explain the idea using details or examples.\n3. **Concluding sentence** – Wraps up the paragraph.\n\n**Tip:** Make sure your sentences are connected and arranged in a logical order.";
-  }
-
-  if (q.includes("vocabulary") || q.includes("word")) {
-    return "Building your vocabulary takes regular practice!\n\nTry these strategies:\n\n• Read different kinds of texts.\n• Write down unfamiliar words.\n• Use context clues to guess meanings.\n• Look up definitions and example sentences.\n• Practice using new words in your own sentences.\n\nLearning a few new words every day can gradually improve your English skills.";
-  }
-
-  return "That's a great question! Let's understand it step by step.\n\nStart by identifying the main idea of your question. Then, break the topic into smaller parts so it becomes easier to understand.\n\n**Here's a helpful tip:** Try explaining the concept in your own words. This can help you check whether you really understand it.\n\nWould you like me to give you an example or a short practice activity?";
-}
-
 function AILearningAssistant() {
-  const [messages, setMessages] = useState(initialMessages);
-  const [input, setInput] = useState("");
+  const { currentUser } = useAuth();
+
+  const [chats, setChats] = useState([]);
+  const [activeChatId, setActiveChatId] = useState(null);
   const [isTyping, setIsTyping] = useState(false);
   const [showHistory, setShowHistory] = useState(true);
+  const [input, setInput] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [loadedUserId, setLoadedUserId] = useState(null);
 
-  const sendMessage = (text = input) => {
-    const question = text.trim();
+  const storageKey = currentUser?.uid
+    ? `readright_ai_chats_${currentUser.uid}`
+    : null;
 
-    if (!question || isTyping) return;
+  // Load saved conversations for the logged-in student.
+  useEffect(() => {
+    if (!storageKey || !currentUser?.uid) {
+      setChats([]);
+      setActiveChatId(null);
+      setLoadedUserId(null);
+      return;
+    }
+
+    let savedChats = [];
+
+    try {
+      const savedData = localStorage.getItem(storageKey);
+      const parsedData = savedData ? JSON.parse(savedData) : [];
+
+      if (Array.isArray(parsedData)) {
+        savedChats = parsedData
+          .map(normalizeChat)
+          .filter(Boolean);
+      }
+    } catch (error) {
+      console.error("Unable to load saved AI conversations:", error);
+    }
+
+    if (savedChats.length > 0) {
+      setChats(savedChats);
+      setActiveChatId(savedChats[0].id);
+    } else {
+      const firstChat = makeChat();
+
+      setChats([firstChat]);
+      setActiveChatId(firstChat.id);
+    }
+
+    setLoadedUserId(currentUser.uid);
+  }, [storageKey, currentUser?.uid]);
+
+  // Save conversation history automatically.
+  useEffect(() => {
+    if (
+      !storageKey ||
+      !currentUser?.uid ||
+      loadedUserId !== currentUser.uid ||
+      chats.length === 0
+    ) {
+      return;
+    }
+
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(chats));
+    } catch (error) {
+      console.error("Unable to save AI conversations:", error);
+
+      setErrorMessage(
+        "Unable to save your chat history. Your browser storage may be full."
+      );
+    }
+  }, [chats, storageKey, currentUser?.uid, loadedUserId]);
+
+  const activeChat = chats.find(
+    (chat) => chat.id === activeChatId
+  );
+
+  const messages = activeChat?.messages || [];
+
+  const updateActiveChat = (chatId, updater) => {
+    setChats((previous) =>
+      previous.map((chat) => {
+        if (chat.id !== chatId) {
+          return chat;
+        }
+
+        const updated = updater(chat);
+
+        return {
+          ...updated,
+          updatedAt: Date.now(),
+        };
+      })
+    );
+  };
+
+  // Send a message to the ReadRight AI backend.
+  const sendMessage = async (text = input) => {
+    const question =
+      typeof text === "string" ? text.trim() : "";
+
+    if (!question || isTyping || !activeChat) {
+      return;
+    }
+
+    if (question.length > MAX_MESSAGE_LENGTH) {
+      setErrorMessage(
+        `Your message is too long. Please limit it to ${MAX_MESSAGE_LENGTH} characters.`
+      );
+      return;
+    }
+
+    if (!currentUser) {
+      setErrorMessage(
+        "Your session has expired. Please log in again."
+      );
+      return;
+    }
+
+    const chatId = activeChat.id;
 
     const userMessage = {
-      id: Date.now(),
+      id: createId("user"),
       role: "user",
       text: question,
       time: "Just now",
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    const updatedMessages = [
+      ...activeChat.messages,
+      userMessage,
+    ];
+
+    const chatTitle =
+      activeChat.title === "New conversation"
+        ? question.length > 35
+          ? `${question.slice(0, 35)}...`
+          : question
+        : activeChat.title;
+
+    updateActiveChat(chatId, (chat) => ({
+      ...chat,
+      title: chatTitle,
+      messages: updatedMessages,
+    }));
+
     setInput("");
     setIsTyping(true);
+    setErrorMessage("");
 
-    // Temporary simulated response.
-    // Replace this with a secure backend AI request later.
-    setTimeout(() => {
-      const reply = {
-        id: Date.now() + 1,
+    try {
+      const idToken = await currentUser.getIdToken();
+
+      // Keep only valid messages and send the latest 12.
+      const conversation = updatedMessages
+        .map(normalizeMessage)
+        .filter(Boolean)
+        .slice(-MAX_HISTORY_MESSAGES)
+        .map((message) => ({
+          role: message.role,
+          text: message.text,
+        }));
+
+      // The backend requires the last message to be from the user.
+      if (
+        conversation.length === 0 ||
+        conversation[conversation.length - 1].role !== "user"
+      ) {
+        throw new Error(
+          "Invalid conversation. Please send your message again."
+        );
+      }
+
+      const response = await fetch(
+        `${API_URL}/api/ai-assistant/chat`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            messages: conversation,
+          }),
+        }
+      );
+
+      let data;
+
+      try {
+        data = await response.json();
+      } catch {
+        throw new Error(
+          "The server returned an invalid response. Please try again."
+        );
+      }
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message ||
+            `Unable to get an AI response. Server error: ${response.status}`
+        );
+      }
+
+      if (
+        typeof data.reply !== "string" ||
+        !data.reply.trim()
+      ) {
+        throw new Error(
+          "The AI returned an empty response. Please try again."
+        );
+      }
+
+      const assistantMessage = {
+        id: createId("assistant"),
         role: "assistant",
-        text: getMockResponse(question),
+        text: data.reply.trim(),
         time: "Just now",
       };
 
-      setMessages((prev) => [...prev, reply]);
+      updateActiveChat(chatId, (chat) => ({
+        ...chat,
+        messages: [
+          ...chat.messages,
+          assistantMessage,
+        ],
+      }));
+    } catch (error) {
+      console.error("AI Learning Assistant error:", error);
+
+      setErrorMessage(
+        error.message ||
+          "Something went wrong. Please try again."
+      );
+    } finally {
       setIsTyping(false);
-    }, 1000);
+    }
   };
 
   const startNewChat = () => {
-    setMessages(initialMessages);
+    if (isTyping) return;
+
+    const newChat = makeChat();
+
+    setChats((previous) => [
+      newChat,
+      ...previous,
+    ]);
+
+    setActiveChatId(newChat.id);
     setInput("");
+    setErrorMessage("");
+  };
+
+  const switchChat = (chatId) => {
+    if (isTyping) return;
+
+    setActiveChatId(chatId);
+    setInput("");
+    setErrorMessage("");
+  };
+
+  const clearCurrentChat = () => {
+    if (isTyping || !activeChat) return;
+
+    const resetMessages = makeInitialMessages();
+
+    updateActiveChat(activeChat.id, (chat) => ({
+      ...chat,
+      title: "New conversation",
+      messages: resetMessages,
+    }));
+
+    setErrorMessage("");
+    setInput("");
+  };
+
+  const deleteCurrentChat = () => {
+    if (isTyping || !activeChat) return;
+
+    const remainingChats = chats.filter(
+      (chat) => chat.id !== activeChat.id
+    );
+
+    if (remainingChats.length === 0) {
+      const newChat = makeChat();
+
+      setChats([newChat]);
+      setActiveChatId(newChat.id);
+    } else {
+      setChats(remainingChats);
+      setActiveChatId(remainingChats[0].id);
+    }
+
+    setInput("");
+    setErrorMessage("");
   };
 
   const copyMessage = async (text) => {
     try {
       await navigator.clipboard.writeText(text);
-    } catch {
-      // Clipboard access may be unavailable in some browsers.
+    } catch (error) {
+      console.error("Unable to copy message:", error);
+      setErrorMessage("Unable to copy this response.");
     }
+  };
+
+  const formatChatTime = (timestamp) => {
+    if (!timestamp) return "";
+
+    return new Date(timestamp).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+    });
   };
 
   return (
     <div className="student-page">
+      <div className="ai-assistant-page">
+        <div className="ai-page-heading">
+          <div>
+            <span className="ai-eyebrow">
+              <Sparkles size={14} /> YOUR LEARNING COMPANION
+            </span>
 
-        <div className="ai-assistant-page">
-          <div className="ai-page-heading">
-            <div>
-              <span className="ai-eyebrow">
-                <Sparkles size={14} /> YOUR LEARNING COMPANION
-              </span>
-              <h1>AI Learning Assistant</h1>
-              <p>
-                Ask questions, explore new topics, and improve your English
-                skills with guided learning support.
-              </p>
+            <h1>AI Learning Assistant</h1>
+
+            <p>
+              Ask questions, explore new topics, and improve your English
+              skills with guided learning support.
+            </p>
+          </div>
+
+          <button
+            className="ai-new-chat-button"
+            onClick={startNewChat}
+            disabled={isTyping || !activeChat}
+          >
+            <Plus size={17} />
+            New Chat
+          </button>
+        </div>
+
+        <div className="ai-workspace">
+          <aside
+            className={`ai-history-panel ${
+              showHistory ? "" : "hidden"
+            }`}
+          >
+            <div className="ai-history-heading">
+              <h3>Recent Chats</h3>
+
+              <button
+                className="ai-icon-button"
+                onClick={() => setShowHistory(false)}
+                title="Close chat history"
+              >
+                <PanelLeftClose size={18} />
+              </button>
             </div>
 
-            <button className="ai-new-chat-button" onClick={startNewChat}>
+            <button
+              className="ai-history-item ai-history-new"
+              onClick={startNewChat}
+              disabled={isTyping}
+            >
               <Plus size={17} />
-              New Chat
+              <span>Start new conversation</span>
             </button>
-          </div>
 
-          <div className="ai-workspace">
-            <aside className={`ai-history-panel ${showHistory ? "" : "hidden"}`}>
-              <div className="ai-history-heading">
-                <h3>Recent Chats</h3>
+            <div className="ai-history-list">
+              {chats.map((chat) => (
                 <button
-                  className="ai-icon-button"
-                  onClick={() => setShowHistory(false)}
-                  title="Close chat history"
+                  key={chat.id}
+                  className={`ai-history-item ${
+                    chat.id === activeChatId ? "active" : ""
+                  }`}
+                  onClick={() => switchChat(chat.id)}
+                  disabled={isTyping}
                 >
-                  <PanelLeftClose size={18} />
+                  <MessageCircle size={16} />
+
+                  <span className="ai-history-title">
+                    {chat.title || "New conversation"}
+                    <small>
+                      {formatChatTime(chat.updatedAt)}
+                    </small>
+                  </span>
                 </button>
-              </div>
+              ))}
 
-              <button className="ai-history-item active">
-                <MessageCircle size={17} />
-                <span>New conversation</span>
-              </button>
-
-              <div className="ai-history-empty">
-                <MessageCircle size={25} />
-                <p>Your previous conversations will appear here.</p>
-              </div>
-
-              <div className="ai-history-note">
-                <Bot size={16} />
-                <span>Learning Assistant</span>
-              </div>
-            </aside>
-
-            <section className="ai-chat-panel">
-              <div className="ai-chat-header">
-                <div className="ai-chat-profile">
-                  {!showHistory && (
-                    <button
-                      className="ai-icon-button"
-                      onClick={() => setShowHistory(true)}
-                      title="Open chat history"
-                    >
-                      <Menu size={19} />
-                    </button>
-                  )}
-
-                  <div className="ai-bot-avatar">
-                    <Bot size={23} />
-                  </div>
-
-                  <div>
-                    <h3>ReadRight Assistant</h3>
-                    <span>
-                      <i className="ai-online-dot" /> Ready to help you learn
-                    </span>
-                  </div>
+              {chats.length === 0 && (
+                <div className="ai-history-empty">
+                  <MessageCircle size={25} />
+                  <p>Your conversations will appear here.</p>
                 </div>
+              )}
+            </div>
 
-                <button
-                  className="ai-icon-button"
-                  onClick={startNewChat}
-                  title="Clear conversation"
-                >
-                  <Trash2 size={17} />
-                </button>
-              </div>
+            <div className="ai-history-note">
+              <Bot size={16} />
+              <span>Learning Assistant</span>
+            </div>
+          </aside>
 
-              <div className="ai-messages">
-                {messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={`ai-message-row ${message.role}`}
-                  >
-                    <div className="ai-message-avatar">
-                      {message.role === "assistant" ? (
-                        <Bot size={17} />
-                      ) : (
-                        <User size={17} />
-                      )}
-                    </div>
-
-                    <div className="ai-message-content">
-                      <div className="ai-message-name">
-                        {message.role === "assistant" ? "ReadRight Assistant" : "You"}
-                        <span>{message.time}</span>
-                      </div>
-
-                      <div className="ai-message-bubble">
-                        {message.text.split("\n").map((line, index) => (
-                          <p key={index}>
-                            {line.startsWith("**") && line.endsWith("**")
-                              ? <strong>{line.slice(2, -2)}</strong>
-                              : line.startsWith("• ")
-                                ? <>• {line.slice(2)}</>
-                                : line}
-                          </p>
-                        ))}
-                      </div>
-
-                      {message.role === "assistant" && (
-                        <div className="ai-message-actions">
-                          <button
-                            onClick={() => copyMessage(message.text)}
-                            title="Copy response"
-                          >
-                            <Copy size={14} />
-                            Copy
-                          </button>
-                          <button title="Helpful">
-                            <ThumbsUp size={14} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-
-                {isTyping && (
-                  <div className="ai-message-row assistant">
-                    <div className="ai-message-avatar">
-                      <Bot size={17} />
-                    </div>
-                    <div className="ai-typing">
-                      <span />
-                      <span />
-                      <span />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="ai-composer-area">
-                <div className="ai-composer">
-                  <textarea
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        sendMessage();
-                      }
-                    }}
-                    placeholder="Ask me anything about English..."
-                    rows={2}
-                  />
-
+          <section className="ai-chat-panel">
+            <div className="ai-chat-header">
+              <div className="ai-chat-profile">
+                {!showHistory && (
                   <button
-                    className="ai-send-button"
-                    onClick={() => sendMessage()}
-                    disabled={!input.trim() || isTyping}
-                    title="Send message"
+                    className="ai-icon-button"
+                    onClick={() => setShowHistory(true)}
+                    title="Open chat history"
                   >
-                    <Send size={18} />
+                    <Menu size={19} />
                   </button>
+                )}
+
+                <div className="ai-bot-avatar">
+                  <Bot size={23} />
                 </div>
 
-                <p className="ai-composer-disclaimer">
-                  <Sparkles size={12} />
-                  AI responses are for learning support. Always review and
-                  understand the explanations.
-                </p>
-              </div>
-            </section>
-
-            <aside className="ai-suggestions-panel">
-              <div className="ai-suggestions-heading">
-                <div className="ai-sparkle-icon">
-                  <Lightbulb size={19} />
-                </div>
                 <div>
-                  <h3>Explore & Learn</h3>
-                  <p>Not sure what to ask? Start here.</p>
+                  <h3>ReadRight Assistant</h3>
+
+                  <span>
+                    <i className="ai-online-dot" />
+                    {isTyping
+                      ? "Preparing your answer..."
+                      : "Ready to help you learn"}
+                  </span>
                 </div>
               </div>
 
-              <div className="ai-suggestion-list">
-                {suggestions.map((item) => {
-                  const Icon = item.icon;
+              <button
+                className="ai-icon-button"
+                onClick={clearCurrentChat}
+                disabled={isTyping}
+                title="Clear current conversation"
+              >
+                <Trash2 size={17} />
+              </button>
+            </div>
 
-                  return (
-                    <button
-                      className="ai-suggestion-card"
-                      key={item.title}
-                      onClick={() => sendMessage(item.prompt)}
-                    >
-                      <div className={`ai-suggestion-icon ${item.color}`}>
-                        <Icon size={19} />
-                      </div>
-                      <div>
-                        <h4>{item.title}</h4>
-                        <p>{item.description}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="ai-messages" key={activeChatId}>
+              {messages.map((message) => (
+                <div
+                  key={message.id}
+                  className={`ai-message-row ${message.role}`}
+                >
+                  <div className="ai-message-avatar">
+                    {message.role === "assistant" ? (
+                      <Bot size={17} />
+                    ) : (
+                      <User size={17} />
+                    )}
+                  </div>
 
-              <div className="ai-learning-tip">
-                <div className="ai-tip-icon">
-                  <Lightbulb size={18} />
+                  <div className="ai-message-content">
+                    <div className="ai-message-name">
+                      {message.role === "assistant"
+                        ? "ReadRight Assistant"
+                        : "You"}
+
+                      <span>{message.time}</span>
+                    </div>
+
+                    <div className="ai-message-bubble">
+                      {message.text.split("\n").map((line, index) => (
+                        <p key={`${message.id}-${index}`}>
+                          {line.startsWith("**") &&
+                          line.endsWith("**") ? (
+                            <strong>
+                              {line.slice(2, -2)}
+                            </strong>
+                          ) : line.startsWith("• ") ? (
+                            <>• {line.slice(2)}</>
+                          ) : (
+                            line
+                          )}
+                        </p>
+                      ))}
+                    </div>
+
+                    {message.role === "assistant" && (
+                      <div className="ai-message-actions">
+                        <button
+                          onClick={() => copyMessage(message.text)}
+                          title="Copy response"
+                        >
+                          <Copy size={14} />
+                          Copy
+                        </button>
+
+                        <button
+                          type="button"
+                          title="Helpful"
+                          aria-label="Helpful response"
+                        >
+                          <ThumbsUp size={14} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <h4>Learning Tip</h4>
-                <p>
-                  Don't just ask for answers. Ask the assistant to explain
-                  why an answer is correct so you can learn from it.
-                </p>
+              ))}
+
+              {isTyping && (
+                <div className="ai-message-row assistant">
+                  <div className="ai-message-avatar">
+                    <Bot size={17} />
+                  </div>
+
+                  <div className="ai-typing">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                </div>
+              )}
+
+              {errorMessage && (
+                <div className="ai-error-message" role="alert">
+                  {errorMessage}
+                </div>
+              )}
+            </div>
+
+            <div className="ai-composer-area">
+              <div className="ai-composer">
+                <textarea
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      sendMessage();
+                    }
+                  }}
+                  placeholder="Ask me anything about English..."
+                  rows={2}
+                  disabled={isTyping || !activeChat}
+                />
+
+                <button
+                  className="ai-send-button"
+                  onClick={() => sendMessage()}
+                  disabled={!input.trim() || isTyping || !activeChat}
+                  title="Send message"
+                >
+                  <Send size={18} />
+                </button>
               </div>
-            </aside>
-          </div>
+
+              <p className="ai-composer-disclaimer">
+                <Sparkles size={12} />
+                AI responses are for learning support. Always review and
+                understand the explanations.
+              </p>
+            </div>
+          </section>
+
+          <aside className="ai-suggestions-panel">
+            <div className="ai-suggestions-heading">
+              <div className="ai-sparkle-icon">
+                <Lightbulb size={19} />
+              </div>
+
+              <div>
+                <h3>Explore & Learn</h3>
+                <p>Not sure what to ask? Start here.</p>
+              </div>
+            </div>
+
+            <div className="ai-suggestion-list">
+              {suggestions.map((item) => {
+                const Icon = item.icon;
+
+                return (
+                  <button
+                    className="ai-suggestion-card"
+                    key={item.title}
+                    onClick={() => sendMessage(item.prompt)}
+                    disabled={isTyping || !activeChat}
+                  >
+                    <div className={`ai-suggestion-icon ${item.color}`}>
+                      <Icon size={19} />
+                    </div>
+
+                    <div>
+                      <h4>{item.title}</h4>
+                      <p>{item.description}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="ai-learning-tip">
+              <div className="ai-tip-icon">
+                <Lightbulb size={18} />
+              </div>
+
+              <h4>Learning Tip</h4>
+
+              <p>
+                Don't just ask for answers. Ask the assistant to explain
+                why an answer is correct so you can learn from it.
+              </p>
+            </div>
+          </aside>
         </div>
+      </div>
     </div>
   );
 }

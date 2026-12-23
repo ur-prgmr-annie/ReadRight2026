@@ -10,6 +10,8 @@ import {
 
 import "./StudentActivities.css";
 
+const API_BASE_URL = "http://localhost:3000";
+
 function StudentActivities() {
   const { currentUser, userProfile, loading: authLoading } = useAuth();
 
@@ -21,6 +23,8 @@ function StudentActivities() {
   const [statusFilter, setStatusFilter] = useState("All Status");
 
   const [selectedActivity, setSelectedActivity] = useState(null);
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState("");
+  const [attachmentLoading, setAttachmentLoading] = useState(false);
   const [answerText, setAnswerText] = useState("");
 
   const [loading, setLoading] = useState(true);
@@ -261,6 +265,7 @@ function StudentActivities() {
   // =====================================
 
   const handleOpenActivity = (activity) => {
+    setAttachmentPreviewUrl("");
     setSelectedActivity(activity);
     setError("");
     setSuccess("");
@@ -269,6 +274,43 @@ function StudentActivities() {
 
     setAnswerText(submission?.answerText || "");
   };
+
+  const handleViewAttachment = async () => {
+    if (!selectedActivity?.id || !currentUser) return;
+    setAttachmentLoading(true);
+    setError("");
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch(
+        `${API_BASE_URL}/api/writing-activities/${encodeURIComponent(selectedActivity.id)}/view`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!response.ok) {
+        let message = "Unable to open the attachment.";
+        try {
+          const result = await response.json();
+          message = result.message || message;
+        } catch { /* Keep the default message. */ }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      if (!blob.type.toLowerCase().includes("pdf")) {
+        throw new Error("Only PDF attachments can be previewed in the app.");
+      }
+      setAttachmentPreviewUrl((previousUrl) => {
+        if (previousUrl) URL.revokeObjectURL(previousUrl);
+        return URL.createObjectURL(blob);
+      });
+    } catch (err) {
+      setError(err.message || "Unable to open the attachment.");
+    } finally {
+      setAttachmentLoading(false);
+    }
+  };
+
+  useEffect(() => () => {
+    if (attachmentPreviewUrl) URL.revokeObjectURL(attachmentPreviewUrl);
+  }, [attachmentPreviewUrl]);
 
   // =====================================
   // SUBMIT ACTIVITY
@@ -670,6 +712,29 @@ function StudentActivities() {
               <p>
                 {selectedActivity.instructions || "No instructions provided."}
               </p>
+
+              {selectedActivity.fileUrl && (
+                <div className="student-activity-attachment">
+                  <h3>Activity Attachment</h3>
+                  <div className="student-activity-attachment-actions">
+                    {selectedActivity.fileName?.toLowerCase().endsWith(".pdf") && (
+                      <button type="button" onClick={handleViewAttachment} disabled={attachmentLoading}>
+                        {attachmentLoading ? "Opening…" : "View in app"}
+                      </button>
+                    )}
+                    <a href={selectedActivity.fileUrl} target="_blank" rel="noreferrer">
+                      {selectedActivity.fileName || "Open attached file"}
+                    </a>
+                  </div>
+                  {attachmentPreviewUrl && (
+                    <iframe
+                      className="student-activity-attachment-preview"
+                      src={attachmentPreviewUrl}
+                      title={selectedActivity.fileName || "Activity attachment preview"}
+                    />
+                  )}
+                </div>
+              )}
 
               <div className="student-activity-information-grid">
 

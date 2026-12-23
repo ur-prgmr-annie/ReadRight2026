@@ -3,14 +3,22 @@
 
 @import "./variables.css";
 
+:root {
+  --font-family: "Inter", sans-serif;
+  --sans: var(--font-family);
+  --heading: var(--font-family);
+  font-family: var(--font-family);
+}
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  font-family: inherit;
 }
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-family);
   background: var(--background);
   color: var(--text-primary);
   font-size: 14px;

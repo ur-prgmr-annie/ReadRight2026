@@ -3,13 +3,14 @@ import {
   Search,
   Bell,
   ChevronDown,
-  Menu
+  Menu,
+  X
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 
-function TeacherTopbar() {
+function TeacherTopbar({ menuOpen, onMenuToggle }) {
   const navigate = useNavigate();
   const { userProfile, currentUser, loading } = useAuth();
 
@@ -36,9 +37,11 @@ function TeacherTopbar() {
       <button
         className="teacher-mobile-menu"
         type="button"
-        aria-label="Open menu"
+        aria-label={menuOpen ? "Close menu" : "Open menu"}
+        aria-expanded={menuOpen}
+        onClick={onMenuToggle}
       >
-        <Menu size={21} />
+        {menuOpen ? <X size={21} /> : <Menu size={21} />}
       </button>
 
       <div className="teacher-topbar-search">

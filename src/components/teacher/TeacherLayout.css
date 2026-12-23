@@ -43,13 +43,16 @@
   display: flex;
   align-items: center;
   gap: 11px;
+  flex: 0 1 350px;
   width: 350px;
   max-width: 45%;
+  min-width: 0;
   color: #8795A6;
 }
 
 .teacher-topbar-search input {
   width: 100%;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
@@ -144,6 +147,10 @@
   display: none;
 }
 
+.teacher-mobile-backdrop {
+  display: none;
+}
+
 /* PAGE CONTENT */
 
 .teacher-content {
@@ -157,22 +164,13 @@
 
 @media (max-width: 850px) {
   .teacher-sidebar {
-    width: 230px;
-  }
-
-  .teacher-main {
-    width: calc(100% - 230px);
-    margin-left: 230px;
-  }
-
-  .teacher-topbar {
-    padding: 0 20px;
-  }
-}
-
-@media (max-width: 600px) {
-  .teacher-sidebar {
-    display: none;
+    display: flex;
+    width: min(300px, 86vw);
+    max-width: 300px;
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+    z-index: 1100;
+    box-shadow: 12px 0 32px rgba(12, 30, 52, 0.2);
   }
 
   .teacher-main {
@@ -181,25 +179,54 @@
   }
 
   .teacher-topbar {
+    padding: 0 20px;
+  }
+
+  .teacher-layout.mobile-sidebar-open .teacher-sidebar {
+    transform: translateX(0);
+  }
+
+  .teacher-mobile-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: block;
+    border: 0;
+    background: rgba(15, 30, 48, 0.48);
+    cursor: pointer;
+  }
+
+  .teacher-mobile-menu {
+    display: inline-flex;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #17365D;
+    cursor: pointer;
+  }
+
+  .teacher-mobile-menu:hover {
+    background: #f1f5f8;
+  }
+
+  .teacher-topbar-search {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .teacher-topbar {
     height: 65px;
     min-height: 65px;
     padding: 0 15px;
     gap: 10px;
-  }
-
-  .teacher-mobile-menu {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    background: transparent;
-    color: #17365D;
-  }
-
-  .teacher-topbar-search {
-    flex: 1;
-    width: auto;
-    max-width: none;
   }
 
   .teacher-topbar-search input {

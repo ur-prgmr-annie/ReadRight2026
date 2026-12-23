@@ -14,25 +14,29 @@ import {
   AlertCircle,
   X,
   Lightbulb,
-  CalendarDays
+  CalendarDays,
+  Download,
+  Sparkles,
+  LoaderCircle
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
 import {
   getStudentActivities,
   getStudentSubmissions,
+  saveStudentActivityDraft,
   submitStudentActivity
 } from "../../firebase/activityService";
 
 import "./StudentDashboard.css";
 import "./WritingWorkshop.css";
 
+const API_BASE_URL = "http://localhost:3000";
+
 function formatDate(value) {
   if (!value) return "No deadline";
 
-  const date = value?.toDate
-    ? value.toDate()
-    : new Date(value);
+  const date = value?.toDate ? value.toDate() : new Date(value);
 
   if (Number.isNaN(date.getTime())) return "No deadline";
 
@@ -45,24 +49,24 @@ function formatDate(value) {
 
 function getSubmissionStatus(submission, activity) {
   if (!submission) return "Pending";
-
   if (submission.status === "graded") return "Graded";
 
   if (submission.status === "submitted") {
-    if (activity.dueDate) {
+    if (activity.dueDate && submission.submittedAt) {
       const dueDate = activity.dueDate?.toDate
         ? activity.dueDate.toDate()
         : new Date(activity.dueDate);
 
+      const submittedAt = submission.submittedAt?.toDate
+        ? submission.submittedAt.toDate()
+        : new Date(submission.submittedAt);
+
       if (
         !Number.isNaN(dueDate.getTime()) &&
-        submission.submittedAt
+        !Number.isNaN(submittedAt.getTime()) &&
+        submittedAt > dueDate
       ) {
-        const submittedAt = submission.submittedAt?.toDate
-          ? submission.submittedAt.toDate()
-          : new Date(submission.submittedAt);
-
-        if (submittedAt > dueDate) return "Late";
+        return "Late";
       }
     }
 
@@ -70,6 +74,18 @@ function getSubmissionStatus(submission, activity) {
   }
 
   return "Pending";
+}
+
+function isPdfAttachment(assignment) {
+  const fileName = assignment?.fileName?.toLowerCase() || "";
+  const fileType = assignment?.fileType?.toLowerCase() || "";
+  const format = assignment?.format?.toLowerCase() || "";
+
+  return (
+    fileName.endsWith(".pdf") ||
+    fileType.includes("pdf") ||
+    format === "pdf"
+  );
 }
 
 function WritingWorkshop() {
@@ -83,16 +99,36 @@ function WritingWorkshop() {
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showAttachmentViewer, setShowAttachmentViewer] = useState(false);
+
+  const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [loadingAttachment, setLoadingAttachment] = useState(false);
 
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  // LOAD WRITING ACTIVITIES AND STUDENT SUBMISSIONS
+  // AI WRITING ASSISTANT STATES
+  const [reviewingWriting, setReviewingWriting] = useState(false);
+  const [writingFeedback, setWritingFeedback] = useState("");
+  const [writingFeedbackError, setWritingFeedbackError] = useState("");
+
+  // CLEAN UP TEMPORARY PDF URL
+  useEffect(() => {
+    if (!attachmentUrl) return undefined;
+
+    return () => {
+      window.URL.revokeObjectURL(attachmentUrl);
+    };
+  }, [attachmentUrl]);
+
+  // LOAD WRITING ACTIVITIES AND SUBMISSIONS
   useEffect(() => {
     if (authLoading) return;
 
@@ -116,8 +152,9 @@ function WritingWorkshop() {
         if (!isMounted) return;
 
         const writingActivities = (activitiesData || []).filter(
-          (activity) =>
-            activity.activityType?.toLowerCase() === "writing"
+          (activity) => ["writing", "summarization"].includes(
+            activity.activityType?.toLowerCase()
+          )
         );
 
         setAssignments(writingActivities);
@@ -152,7 +189,7 @@ function WritingWorkshop() {
     };
   }, [currentUser?.uid, authLoading]);
 
-  // FIND THE SELECTED ASSIGNMENT'S SUBMISSION
+  // FIND SELECTED SUBMISSION
   const currentSubmission = useMemo(() => {
     if (!selectedAssignment) return null;
 
@@ -162,16 +199,22 @@ function WritingWorkshop() {
     ) || null;
   }, [selectedAssignment, submissions]);
 
-  // LOAD EXISTING SUBMISSION TEXT
+  // LOAD EXISTING RESPONSE
   useEffect(() => {
     if (!selectedAssignment) {
       setCurrentText("");
+      setWritingFeedback("");
+      setWritingFeedbackError("");
       return;
     }
 
     setCurrentText(currentSubmission?.answerText || "");
     setShowFeedback(false);
     setSuccessMessage("");
+
+    // Reset AI feedback when changing assignments
+    setWritingFeedback("");
+    setWritingFeedbackError("");
   }, [selectedAssignment?.id, currentSubmission?.id]);
 
   const wordCount = useMemo(() => {
@@ -197,8 +240,7 @@ function WritingWorkshop() {
         .includes(search.toLowerCase());
 
       const matchesFilter =
-        activeFilter === "All" ||
-        status === activeFilter;
+        activeFilter === "All" || status === activeFilter;
 
       return matchesSearch && matchesFilter;
     });
@@ -213,10 +255,11 @@ function WritingWorkshop() {
 
   const submittedCount = submissions.filter((submission) => {
     return (
-      submission.status === "submitted" ||
-      submission.status === "graded"
-    ) && assignments.some(
-      (activity) => activity.id === submission.activityId
+      (submission.status === "submitted" ||
+        submission.status === "graded") &&
+      assignments.some(
+        (activity) => activity.id === submission.activityId
+      )
     );
   }).length;
 
@@ -233,14 +276,196 @@ function WritingWorkshop() {
     (activity) => getStatus(activity) === "Pending"
   ).length;
 
+  // CLOSE PDF VIEWER
+  const closeAttachmentViewer = () => {
+    setShowAttachmentViewer(false);
+    setAttachmentUrl("");
+  };
+
+  // SELECT ASSIGNMENT
   const selectAssignment = (assignment) => {
+    closeAttachmentViewer();
     setSelectedAssignment(assignment);
     setShowFeedback(false);
     setError("");
     setSuccessMessage("");
+    setWritingFeedback("");
+    setWritingFeedbackError("");
   };
 
-  // SUBMIT WRITING ASSIGNMENT
+  // GET AUTHENTICATED BACKEND REQUEST HEADERS
+  const getAttachmentHeaders = async () => {
+    if (!currentUser) {
+      throw new Error("Please sign in again to access this attachment.");
+    }
+
+    const token = await currentUser.getIdToken();
+
+    return {
+      Authorization: `Bearer ${token}`
+    };
+  };
+
+  // VIEW PDF WITHOUT DOWNLOADING IT
+  const viewAttachment = async () => {
+    if (!selectedAssignment?.id || !currentUser) return;
+
+    if (!isPdfAttachment(selectedAssignment)) {
+      setError("Only PDF attachments can be viewed in the browser.");
+      return;
+    }
+
+    try {
+      setLoadingAttachment(true);
+      setError("");
+
+      const headers = await getAttachmentHeaders();
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/writing-activities/${encodeURIComponent(
+          selectedAssignment.id
+        )}/view`,
+        {
+          method: "GET",
+          headers
+        }
+      );
+
+      if (!response.ok) {
+        let message = "Unable to open the PDF attachment.";
+
+        try {
+          const result = await response.json();
+          message = result.message || message;
+        } catch {
+          // Keep the default error message.
+        }
+
+        throw new Error(message);
+      }
+
+      const blob = await response.blob();
+
+      if (blob.type && !blob.type.toLowerCase().includes("pdf")) {
+        throw new Error("The attachment is not a valid PDF file.");
+      }
+
+      const temporaryUrl = window.URL.createObjectURL(blob);
+
+      setAttachmentUrl(temporaryUrl);
+      setShowAttachmentViewer(true);
+    } catch (err) {
+      console.error("View attachment error:", err);
+
+      setError(
+        err.message || "Unable to open the PDF attachment."
+      );
+    } finally {
+      setLoadingAttachment(false);
+    }
+  };
+
+  // DOWNLOAD ONLY WHEN THE DOWNLOAD BUTTON IS CLICKED
+  const downloadAttachment = async () => {
+    if (!selectedAssignment?.id || !currentUser) {
+      setError("No attachment is available to download.");
+      return;
+    }
+
+    try {
+      setLoadingAttachment(true);
+      setError("");
+
+      const headers = await getAttachmentHeaders();
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/writing-activities/${encodeURIComponent(
+          selectedAssignment.id
+        )}/download`,
+        {
+          method: "GET",
+          headers
+        }
+      );
+
+      if (!response.ok) {
+        let message = "Unable to download the attachment.";
+
+        try {
+          const result = await response.json();
+          message = result.message || message;
+        } catch {
+          // Keep the default error message.
+        }
+
+        throw new Error(message);
+      }
+
+      const blob = await response.blob();
+      const temporaryUrl = window.URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = temporaryUrl;
+      link.download =
+        selectedAssignment.fileName || "assignment-file";
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      window.setTimeout(() => {
+        window.URL.revokeObjectURL(temporaryUrl);
+      }, 1000);
+    } catch (err) {
+      console.error("Download attachment error:", err);
+
+      setError(
+        err.message || "Unable to download the attachment."
+      );
+    } finally {
+      setLoadingAttachment(false);
+    }
+  };
+
+  // SAVE DRAFT
+  const saveDraft = async () => {
+    if (!selectedAssignment || !currentUser?.uid) return;
+
+    if (!currentText.trim()) {
+      setError("Please write your response before saving your draft.");
+      return;
+    }
+
+    try {
+      setSavingDraft(true);
+      setError("");
+      setSuccessMessage("");
+
+      await saveStudentActivityDraft(
+        currentUser.uid,
+        selectedAssignment,
+        currentText.trim()
+      );
+
+      const updatedSubmissions = await getStudentSubmissions(
+        currentUser.uid
+      );
+
+      setSubmissions(updatedSubmissions || []);
+
+      setSuccessMessage("Your writing draft was saved successfully.");
+    } catch (err) {
+      console.error("Save writing draft error:", err);
+
+      setError(
+        err.message || "Unable to save your writing draft."
+      );
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  // SUBMIT ASSIGNMENT
   const submitAssignment = async () => {
     if (!selectedAssignment || !currentUser?.uid) return;
 
@@ -268,7 +493,9 @@ function WritingWorkshop() {
       setSubmissions(updatedSubmissions || []);
       setShowSubmitModal(false);
 
-      setSuccessMessage("Your writing assignment was submitted successfully.");
+      setSuccessMessage(
+        "Your writing assignment was submitted successfully."
+      );
     } catch (err) {
       console.error("Submit writing assignment error:", err);
 
@@ -279,6 +506,70 @@ function WritingWorkshop() {
       setShowSubmitModal(false);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // AI WRITING ASSISTANT
+  const reviewWriting = async () => {
+    if (!currentText.trim()) {
+      setWritingFeedbackError(
+        "Please write your response before requesting feedback."
+      );
+      return;
+    }
+
+    if (!currentUser) {
+      setWritingFeedbackError(
+        "Please sign in again to use the AI Writing Assistant."
+      );
+      return;
+    }
+
+    try {
+      setReviewingWriting(true);
+      setWritingFeedback("");
+      setWritingFeedbackError("");
+
+      const token = await currentUser.getIdToken();
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/writing-assistant/review`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            text: currentText.trim(),
+            assignmentTitle:
+              selectedAssignment?.title || "Writing Assignment",
+            instructions:
+              selectedAssignment?.instructions ||
+              selectedAssignment?.description ||
+              ""
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to review your writing."
+        );
+      }
+
+      setWritingFeedback(result.feedback || "");
+    } catch (err) {
+      console.error("AI Writing Assistant error:", err);
+
+      setWritingFeedbackError(
+        err.message ||
+          "Unable to review your writing. Please try again."
+      );
+    } finally {
+      setReviewingWriting(false);
     }
   };
 
@@ -416,7 +707,11 @@ function WritingWorkshop() {
                     onClick={() => selectAssignment(assignment)}
                   >
                     <div className="assignment-list-top">
-                      <span>Writing</span>
+                      <span>
+                        {assignment.activityType === "summarization"
+                          ? "Summarization"
+                          : "Writing"}
+                      </span>
 
                       <span
                         className={`writing-status ${
@@ -428,7 +723,6 @@ function WritingWorkshop() {
                     </div>
 
                     <strong>{assignment.title}</strong>
-
                     <p>{assignment.description}</p>
 
                     <div className="assignment-list-footer">
@@ -459,7 +753,11 @@ function WritingWorkshop() {
               <>
                 <div className="editor-heading">
                   <div>
-                    <span className="editor-category">WRITING</span>
+                    <span className="editor-category">
+                      {selectedAssignment.activityType === "summarization"
+                        ? "SUMMARIZATION"
+                        : "WRITING"}
+                    </span>
                     <h2>{selectedAssignment.title}</h2>
                     <p>
                       {selectedAssignment.description ||
@@ -501,6 +799,58 @@ function WritingWorkshop() {
                   </div>
                 </div>
 
+                {/* ATTACHMENT */}
+                {selectedAssignment.fileUrl && (
+                  <div className="writing-attachment">
+                    <div className="writing-attachment-icon">
+                      <FileText size={20} />
+                    </div>
+
+                    <div className="writing-attachment-info">
+                      <strong>
+                        {selectedAssignment.fileName ||
+                          "Assignment Attachment"}
+                      </strong>
+
+                      <span>
+                        {selectedAssignment.fileType ||
+                          "Attached learning material"}
+                      </span>
+                    </div>
+
+                    <div className="writing-attachment-actions">
+
+                      {isPdfAttachment(selectedAssignment) && (
+                        <button
+                          type="button"
+                          className="writing-attachment-button"
+                          onClick={viewAttachment}
+                          disabled={loadingAttachment}
+                        >
+                          {loadingAttachment
+                            ? "Opening..."
+                            : "View File"}
+
+                          {!loadingAttachment && (
+                            <ArrowRight size={15} />
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        className="writing-attachment-download"
+                        onClick={downloadAttachment}
+                        disabled={loadingAttachment}
+                      >
+                        <Download size={15} />
+                        {loadingAttachment ? "Processing..." : "Download"}
+                      </button>
+
+                    </div>
+                  </div>
+                )}
+
                 <div className="editor-toolbar">
                   <span>YOUR RESPONSE</span>
                   <span>Plain Text Editor</span>
@@ -509,7 +859,11 @@ function WritingWorkshop() {
                 <textarea
                   className="writing-textarea"
                   value={currentText}
-                  onChange={(e) => setCurrentText(e.target.value)}
+                  onChange={(e) => {
+                    setCurrentText(e.target.value);
+                    setWritingFeedback("");
+                    setWritingFeedbackError("");
+                  }}
                   placeholder="Start writing your response here..."
                   disabled={isSubmitted || isGraded}
                 />
@@ -532,11 +886,17 @@ function WritingWorkshop() {
                   <button
                     type="button"
                     className="save-draft-button"
-                    disabled
-                    title="Draft saving will be connected in the next step."
+                    onClick={saveDraft}
+                    disabled={
+                      !currentText.trim() ||
+                      isSubmitted ||
+                      isGraded ||
+                      savingDraft ||
+                      submitting
+                    }
                   >
                     <Save size={16} />
-                    Save Draft
+                    {savingDraft ? "Saving..." : "Save Draft"}
                   </button>
 
                   <button
@@ -554,6 +914,53 @@ function WritingWorkshop() {
                     Submit Work
                   </button>
                 </div>
+
+                {/* AI FEEDBACK ERROR */}
+                {writingFeedbackError && (
+                  <div className="writing-error-message ai-writing-error">
+                    <AlertCircle size={17} />
+                    {writingFeedbackError}
+                  </div>
+                )}
+
+                {/* AI FEEDBACK RESULT */}
+                {writingFeedback && (
+                  <div className="ai-writing-feedback">
+                    <div className="ai-writing-feedback-heading">
+                      <div className="ai-writing-feedback-title">
+                        <Sparkles size={19} />
+
+                        <div>
+                          <strong>AI Writing Feedback</strong>
+                          <span>
+                            Suggestions to help improve your writing
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setWritingFeedback("")}
+                        aria-label="Close AI feedback"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+
+                    <div className="ai-writing-feedback-content">
+                      {writingFeedback}
+                    </div>
+
+                    <div className="ai-writing-feedback-note">
+                      <Lightbulb size={16} />
+
+                      <span>
+                        Use these suggestions to improve your work.
+                        Your original response has not been changed.
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {(isSubmitted || isGraded) && (
                   <div className="submitted-notice">
@@ -634,21 +1041,49 @@ function WritingWorkshop() {
               </ul>
             </div>
 
+            {/* AI WRITING ASSISTANT */}
             <div className="guidance-card ai-writing-card">
               <div className="guidance-icon">
-                <PenTool size={20} />
+                <Sparkles size={20} />
               </div>
 
               <h3>AI Writing Assistant</h3>
 
               <p>
-                Get learning suggestions to help improve clarity,
-                organization, and grammar in your writing.
+                Get helpful feedback on grammar, spelling, sentence
+                clarity, and organization before submitting your work.
               </p>
 
-              <button type="button" disabled>
-                Coming Soon
+              <button
+                type="button"
+                onClick={reviewWriting}
+                disabled={
+                  !currentText.trim() ||
+                  reviewingWriting ||
+                  !selectedAssignment
+                }
+              >
+                {reviewingWriting ? (
+                  <>
+                    <LoaderCircle
+                      size={16}
+                      className="ai-writing-spinner"
+                    />
+                    Reviewing...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={16} />
+                    Review My Writing
+                  </>
+                )}
               </button>
+
+              <span className="ai-writing-helper">
+                {isSubmitted || isGraded
+                  ? "You can review your submitted response."
+                  : "Review your draft before submitting."}
+              </span>
             </div>
 
             <div className="guidance-card writing-reminder">
@@ -670,6 +1105,37 @@ function WritingWorkshop() {
           © 2026 ReadRight. READ. UNDERSTAND. WRITE. IMPROVE.
         </footer>
       </div>
+
+      {/* PDF VIEWER */}
+      {showAttachmentViewer && attachmentUrl && (
+        <div className="writing-modal-overlay">
+          <div className="writing-attachment-modal">
+            <div className="writing-attachment-modal-header">
+              <div>
+                <h2>
+                  {selectedAssignment?.fileName ||
+                    "Assignment Attachment"}
+                </h2>
+                <p>PDF assignment learning material</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeAttachmentViewer}
+                aria-label="Close viewer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <iframe
+              src={attachmentUrl}
+              title="Writing Assignment PDF"
+              className="writing-attachment-frame"
+            />
+          </div>
+        </div>
+      )}
 
       {/* SUBMISSION CONFIRMATION */}
       {showSubmitModal && selectedAssignment && (

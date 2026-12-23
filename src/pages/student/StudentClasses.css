@@ -5,6 +5,10 @@
 
 .student-classes-page {
   width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 30px;
+  box-sizing: border-box;
   color: #243447;
 }
 
@@ -15,7 +19,11 @@
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  margin-bottom: 28px;
+  margin-bottom: 26px;
+}
+
+.classes-page-header > div {
+  min-width: 0;
 }
 
 .classes-page-label {
@@ -35,8 +43,10 @@
 }
 
 .classes-page-header p {
+  max-width: 620px;
   color: #7A8795;
   font-size: 14px;
+  line-height: 1.6;
   margin: 0;
 }
 
@@ -115,7 +125,7 @@
   border: 1px solid #E8EDF2;
   border-radius: 10px;
   padding: 18px 23px;
-  margin-bottom: 32px;
+  margin-bottom: 28px;
 }
 
 .classes-summary-icon {
@@ -150,6 +160,10 @@
   justify-content: space-between;
   gap: 15px;
   margin-bottom: 18px;
+}
+
+.classes-section-header > div {
+  min-width: 0;
 }
 
 .classes-section-header h2 {
@@ -195,10 +209,12 @@
 .student-classes-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: 18px;
 }
 
 .student-class-card {
+  display: flex;
+  flex-direction: column;
   background: #FFFFFF;
   border: 1px solid #E7ECF1;
   border-radius: 11px;
@@ -259,6 +275,7 @@
   color: #7B8997;
   font-size: 12px;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .student-class-teacher svg {
@@ -300,6 +317,7 @@
   display: flex;
   align-items: center;
   padding-top: 14px;
+  margin-top: auto;
 }
 
 .student-class-footer span {
@@ -308,6 +326,8 @@
   gap: 7px;
   color: #8793A0;
   font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .student-class-footer svg {
@@ -566,9 +586,14 @@
 }
 
 @media (max-width: 700px) {
+  .student-classes-page {
+    padding: 22px;
+  }
+
   .classes-page-header {
     align-items: flex-start;
     flex-direction: column;
+    gap: 16px;
   }
 
   .classes-page-header h1 {
@@ -594,6 +619,36 @@
 }
 
 @media (max-width: 420px) {
+  .student-classes-page {
+    padding: 16px;
+  }
+
+  .classes-page-header h1 {
+    font-size: 21px;
+  }
+
+  .classes-page-header p {
+    font-size: 12px;
+  }
+
+  .classes-section-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .refresh-classes-button {
+    justify-content: center;
+  }
+
+  .classes-summary {
+    padding: 15px 17px;
+    margin-bottom: 23px;
+  }
+
+  .student-class-card {
+    padding: 17px;
+  }
+
   .join-class-modal {
     padding: 20px;
   }

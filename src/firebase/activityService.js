@@ -585,7 +585,75 @@ export const archiveActivity = async (
     status: "archived"
   });
 };
+// =====================================
+// SAVE STUDENT ACTIVITY DRAFT
+// =====================================
 
+export const saveStudentActivityDraft = async (
+  studentId,
+  activity,
+  answerText
+) => {
+  try {
+    getAuthenticatedUser(studentId);
+
+    if (!studentId || !activity?.id) {
+      throw new Error("Missing student or activity information.");
+    }
+
+    if (!answerText?.trim()) {
+      throw new Error("Please enter an answer before saving.");
+    }
+
+    const submissionId = `${activity.id}_${studentId}`;
+
+    const submissionRef = doc(
+      db,
+      SUBMISSIONS_COLLECTION,
+      submissionId
+    );
+
+    const existingSubmission = await getDoc(submissionRef);
+
+    if (existingSubmission.exists()) {
+      const existingData = existingSubmission.data();
+
+      if (
+        existingData.status === "submitted" ||
+        existingData.status === "graded"
+      ) {
+        throw new Error(
+          "This activity has already been submitted."
+        );
+      }
+
+      await updateDoc(submissionRef, {
+        answerText: answerText.trim(),
+        status: "draft",
+        updatedAt: serverTimestamp()
+      });
+    } else {
+      await setDoc(submissionRef, {
+        activityId: activity.id,
+        classId: activity.classId,
+        studentId,
+        teacherId: activity.teacherId,
+        answerText: answerText.trim(),
+        fileUrl: "",
+        fileName: "",
+        status: "draft",
+        submittedAt: null,
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    return true;
+
+  } catch (error) {
+    console.error("Save activity draft error:", error);
+    throw error;
+  }
+};
 // =====================================
 // SUBMIT STUDENT ACTIVITY
 // =====================================

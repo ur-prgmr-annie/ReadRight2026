@@ -631,3 +631,236 @@
   min-width: 0;
 }
 
+
+/* ========================================
+   CHAT HISTORY AND MESSAGE DISPLAY FIXES
+======================================== */
+
+/* Allow the chat workspace to shrink properly */
+.ai-workspace {
+  min-height: 0;
+  min-width: 0;
+}
+
+.ai-chat-panel {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ai-messages {
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+/* Better history list */
+.ai-history-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+  padding-right: 3px;
+  scrollbar-width: thin;
+}
+
+.ai-history-new {
+  background: #17365d;
+  color: #ffffff;
+  margin-bottom: 5px;
+}
+
+.ai-history-new:hover {
+  background: #245a81;
+}
+
+.ai-history-new:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-history-item {
+  width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.ai-history-item.active {
+  background: #e5edf5;
+  border: 1px solid #d6e1ec;
+  color: #17365d;
+}
+
+.ai-history-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.ai-history-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-history-title small {
+  color: #98a4b2;
+  font-size: 9px;
+  font-weight: 400;
+}
+
+/* Make long messages fully visible */
+.ai-message-row {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ai-message-content {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ai-message-bubble {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  white-space: normal;
+  line-height: 1.8;
+}
+
+.ai-message-bubble p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-message-bubble strong {
+  color: inherit;
+  font-weight: 700;
+}
+
+.ai-message-row.user .ai-message-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.ai-message-row.user .ai-message-bubble {
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* Improve typing indicator visibility */
+.ai-typing {
+  flex-shrink: 0;
+}
+
+/* Keep composer visible */
+.ai-composer-area {
+  flex-shrink: 0;
+  background: #ffffff;
+  position: relative;
+  z-index: 1;
+}
+
+.ai-composer textarea {
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.ai-send-button:disabled {
+  opacity: 0.65;
+}
+
+/* Show error messages clearly */
+.ai-error-message {
+  align-self: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  border: 1px solid #f2caca;
+  border-radius: 8px;
+  background: #fff3f3;
+  color: #b42318;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Use available width when chat history is closed */
+@media (min-width: 1201px) {
+  .ai-workspace:has(.ai-history-panel.hidden) {
+    grid-template-columns: minmax(0, 1fr) 255px;
+  }
+}
+
+/* Responsive layout */
+@media (max-width: 1200px) {
+  .ai-workspace {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .ai-suggestions-panel {
+    display: none;
+  }
+
+  .ai-workspace:has(.ai-history-panel.hidden) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 850px) {
+  .ai-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    height: 680px;
+    min-height: 520px;
+  }
+
+  .ai-history-panel {
+    display: none;
+  }
+
+  .ai-chat-panel {
+    grid-column: 1 / -1;
+  }
+
+  .ai-messages {
+    padding: 17px 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .ai-workspace {
+    height: 70vh;
+    min-height: 520px;
+  }
+
+  .ai-message-row {
+    gap: 8px;
+  }
+
+  .ai-message-bubble {
+    padding: 11px 12px;
+    font-size: 12px;
+  }
+
+  .ai-message-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .ai-composer textarea {
+    font-size: 13px;
+  }
+}

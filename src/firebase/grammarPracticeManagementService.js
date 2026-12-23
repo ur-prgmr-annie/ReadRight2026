@@ -73,7 +73,10 @@ const verifyStudent = async () => {
     throw new Error("Only active students can access grammar practices.");
   }
 
-  if (!userData.gradeLevel) {
+  if (
+    typeof userData.gradeLevel !== "string" ||
+    !userData.gradeLevel.trim()
+  ) {
     throw new Error(
       "Your grade level is not set. Please contact your teacher or administrator."
     );
@@ -250,40 +253,35 @@ export const getTeacherGrammarPractices = async () => {
 
 // =====================================
 // GET PUBLISHED PRACTICES FOR STUDENTS
-// FILTER BY STUDENT GRADE LEVEL
+// FILTER DIRECTLY BY STUDENT GRADE LEVEL
 // =====================================
 
 export const getPublishedGrammarPractices = async () => {
   const { userData } = await verifyStudent();
 
-  const studentGrade = normalizeGradeLevel(
-    userData.gradeLevel
-  );
+  // Use the exact gradeLevel stored in the student's profile.
+  // This must match the gradeLevel field in grammarPractices
+  // and the grade-level condition in Firestore security rules.
+  const studentGradeLevel = userData.gradeLevel;
 
-  if (!studentGrade) {
+  if (!studentGradeLevel || !studentGradeLevel.trim()) {
     throw new Error("Invalid student grade level.");
   }
 
+  // Firestore query must include BOTH conditions.
+  // Do not retrieve all published practices and filter afterward.
   const practiceQuery = query(
     collection(db, PRACTICE_COLLECTION),
-    where("status", "==", "published")
+    where("status", "==", "published"),
+    where("gradeLevel", "==", studentGradeLevel)
   );
 
   const snapshot = await getDocs(practiceQuery);
 
-  const practices = snapshot.docs.map((practiceDoc) => ({
+  return snapshot.docs.map((practiceDoc) => ({
     id: practiceDoc.id,
     ...practiceDoc.data(),
   }));
-
-  // Return only practices assigned to the student's grade.
-  return practices.filter((practice) => {
-    const practiceGrade = normalizeGradeLevel(
-      practice.gradeLevel
-    );
-
-    return practiceGrade === studentGrade;
-  });
 };
 
 // =====================================

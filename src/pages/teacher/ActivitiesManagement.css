@@ -373,6 +373,16 @@
   border-color: #245a81;
 }
 
+.activity-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.activity-row-actions .activity-view-btn {
+  white-space: nowrap;
+}
+
 .activities-empty-state {
   padding: 35px !important;
   text-align: center;
@@ -1184,3 +1194,195 @@
 }
 
 
+/* =====================================
+   ACTIVITY TABS
+===================================== */
+
+.activities-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 5px;
+  background: #f1f4f7;
+  border-radius: 9px;
+  width: fit-content;
+}
+
+.activities-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #718096;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.activities-tabs button:hover {
+  color: #17365d;
+  background: #ffffff;
+}
+
+.activities-tabs button.active {
+  color: #ffffff;
+  background: #17365d;
+  box-shadow: 0 2px 5px rgba(23, 54, 93, 0.12);
+}
+
+.activities-tabs button span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 10px;
+}
+
+/* =====================================
+   WRITING ATTACHMENT UPLOAD
+===================================== */
+
+.activities-management-page input[type="file"] {
+  max-width: 100%;
+}
+
+.activities-management-page input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 9px 12px;
+  border: 1px solid #dce5ed;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #245a81;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.activities-management-page input[type="file"]::file-selector-button:hover {
+  background: #eaf1f7;
+  border-color: #245a81;
+}
+
+.activities-management-page input[type="file"]:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.activities-management-page .activity-attachment-remove-btn {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border: 1px solid #f0c9c5;
+  border-radius: 6px;
+  background: #fff7f6;
+  color: #b42318;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.activities-management-page .activity-attachment-remove-btn:hover:not(:disabled) {
+  border-color: #d9a7a2;
+  background: #ffefed;
+}
+
+/* SELECTED FILE */
+
+.activities-management-page [style*="selectedFileStyle"] {
+  overflow-wrap: anywhere;
+}
+
+.activities-management-page input:focus,
+.activities-management-page select:focus,
+.activities-management-page textarea:focus {
+  border-color: #245a81;
+  box-shadow: 0 0 0 3px rgba(36, 90, 129, 0.08);
+}
+
+/* =====================================
+   ATTACHMENT DETAILS
+===================================== */
+
+.activities-management-page .activity-modal-content a {
+  color: #245a81;
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.activities-management-page .activity-modal-content a:hover {
+  text-decoration: underline;
+}
+
+.activities-management-page .activity-modal-content a:focus-visible,
+.activities-management-page button:focus-visible {
+  outline: 3px solid rgba(36, 90, 129, 0.25);
+  outline-offset: 2px;
+}
+
+/* =====================================
+   BUTTON STATES
+===================================== */
+
+.activities-management-page button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.activities-management-page button:disabled:hover {
+  transform: none;
+}
+
+/* =====================================
+   RESPONSIVE TABS AND UPLOAD
+===================================== */
+
+@media (max-width: 650px) {
+  .activities-tabs {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .activities-tabs button {
+    flex: 1;
+    justify-content: center;
+    padding: 10px 8px;
+    font-size: 11px;
+  }
+
+  .fileUploadSectionStyle {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .activities-management-page input[type="file"] {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .activities-tabs {
+    gap: 4px;
+  }
+
+  .activities-tabs button {
+    padding: 9px 5px;
+    font-size: 10px;
+  }
+}

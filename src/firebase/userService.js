@@ -92,13 +92,19 @@ export const getUserProfile = async (uid) => {
 // ========================================
 export const updateUserProfile = async (uid, profileData) => {
   try {
+    if (!uid || !profileData) {
+      throw new Error("User ID and profile data are required.");
+    }
+
     const userRef = doc(db, "users", uid);
 
     const allowedFields = [
       "firstName",
       "lastName",
       "phone",
+      "birthday",
       "address",
+      "bio",
       "profilePicture"
     ];
 

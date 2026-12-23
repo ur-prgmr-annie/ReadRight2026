@@ -474,3 +474,30 @@
     display: none;
   }
 }
+
+.progress-error {
+  background: #fff0ed;
+  border: 1px solid #f2d1ca;
+  color: #a94438;
+  padding: 12px 15px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-bottom: 18px;
+}
+
+.progress-status.in-progress {
+  background: #fff4e8;
+  color: #b66b25;
+}
+
+.progress-chart-summary strong {
+  font-size: 23px;
+}
+
+.progress-empty {
+  line-height: 1.6;
+}
+
+.progress-skills-list .progress-empty {
+  margin: 0;
+}
