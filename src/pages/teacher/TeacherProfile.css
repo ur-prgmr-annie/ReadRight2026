@@ -75,6 +75,17 @@
   font-weight: 600;
 }
 
+.teacher-profile-error {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border: 1px solid #f1c1bd;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #a3332b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* =========================================
    PROFILE OVERVIEW
 ========================================= */
@@ -104,6 +115,13 @@
   color: #fff;
   font-size: 25px;
   font-weight: 700;
+}
+
+.teacher-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .teacher-profile-overview-info {
@@ -363,6 +381,12 @@
 
 .teacher-save-profile-btn:hover {
   background: #245a81;
+}
+
+.teacher-cancel-profile-btn:disabled,
+.teacher-save-profile-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 /* =========================================

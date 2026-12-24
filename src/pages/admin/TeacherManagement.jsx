@@ -21,9 +21,9 @@ import {
 } from "lucide-react";
 
 import { auth } from "../../firebase/firebase";
+import { apiFetch } from "../../apiClient";
 import "./TeacherManagement.css";
 
-const API_URL = "http://localhost:3000/api/admin/teacher-applications";
 
 function formatDate(timestamp) {
   if (!timestamp) return "Not available";
@@ -108,8 +108,8 @@ function TeacherManagement() {
 
       const responses = await Promise.all(
         statuses.map(async (status) => {
-          const response = await fetch(
-            `${API_URL}?status=${status}`,
+          const response = await apiFetch(
+            `/api/admin/teacher-applications?status=${status}`,
             {
               method: "GET",
               headers: {
@@ -211,8 +211,8 @@ function TeacherManagement() {
 
       const token = await getAdminToken();
 
-      const response = await fetch(
-        `${API_URL}/${encodeURIComponent(teacher.id)}`,
+      const response = await apiFetch(
+        `/api/admin/teacher-applications/${encodeURIComponent(teacher.id)}`,
         {
           method: "PATCH",
           headers: {
@@ -280,8 +280,8 @@ function TeacherManagement() {
 
       const token = await getAdminToken();
 
-      const response = await fetch(
-        `${API_URL}/${encodeURIComponent(teacherToReject.id)}`,
+      const response = await apiFetch(
+        `/api/admin/teacher-applications/${encodeURIComponent(teacherToReject.id)}`,
         {
           method: "PATCH",
           headers: {

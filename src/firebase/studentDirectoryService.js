@@ -1,7 +1,6 @@
 
 import { auth } from "./firebase";
-
-const API_URL = "http://localhost:3000";
+import { apiFetch } from "../apiClient";
 
 export const searchStudents = async (searchTerm) => {
   const currentUser = auth.currentUser;
@@ -18,8 +17,8 @@ export const searchStudents = async (searchTerm) => {
 
   const token = await currentUser.getIdToken();
 
-  const response = await fetch(
-    `${API_URL}/api/teacher/students?search=${encodeURIComponent(search)}`,
+  const response = await apiFetch(
+    `/api/teacher/students?search=${encodeURIComponent(search)}`,
     {
       method: "GET",
       headers: {

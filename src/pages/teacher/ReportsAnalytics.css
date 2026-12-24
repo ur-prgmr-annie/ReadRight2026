@@ -9,6 +9,36 @@
   color: #243247;
 }
 
+.teacher-reports-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  border: 1px solid #f1c1bd;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #a3332b;
+  font-size: 12px;
+}
+
+.teacher-reports-error button,
+.reports-filter-note button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #17365d;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.reports-filter-note button:disabled,
+.reports-export-btn:disabled { opacity: 0.6; cursor: wait; }
+
 /* PAGE HEADER */
 
 .reports-page-header {

@@ -392,6 +392,12 @@
   border-color: #245a81;
 }
 
+.class-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .class-empty-state {
   padding: 35px !important;
   text-align: center;

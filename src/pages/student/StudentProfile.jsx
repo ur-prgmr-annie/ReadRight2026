@@ -32,7 +32,9 @@ import {
 
 import { useAuth } from "../../context/AuthContext";
 import { updateUserProfile } from "../../firebase/userService";
+import { getStudentClasses } from "../../firebase/classService";
 import { auth } from "../../firebase/firebase";
+import { apiFetch } from "../../apiClient";
 
 import "./StudentDashboard.css";
 import "./StudentProfile.css";
@@ -54,6 +56,7 @@ function StudentProfile() {
   });
 
   const [avatar, setAvatar] = useState("");
+  const [enrolledClasses, setEnrolledClasses] = useState([]);
   const [activeTab, setActiveTab] = useState("profile");
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -95,6 +98,46 @@ function StudentProfile() {
 
     setAvatar(userProfile.profilePicture || "");
   }, [userProfile, currentUser]);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!currentUser?.uid) {
+      setEnrolledClasses([]);
+      return () => {
+        active = false;
+      };
+    }
+
+    getStudentClasses(currentUser.uid)
+      .then((classes) => {
+        if (active) {
+          setEnrolledClasses(classes);
+        }
+      })
+      .catch((error) => {
+        console.error("Unable to load enrolled class details:", error);
+        if (active) {
+          setEnrolledClasses([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.uid]);
+
+  const primaryClass = enrolledClasses[0];
+  const classPlacement = enrolledClasses.length
+    ? enrolledClasses
+        .map((classItem) =>
+          [classItem.gradeLevel, classItem.section]
+            .filter(Boolean)
+            .join(" - ")
+        )
+        .filter(Boolean)
+        .join(", ")
+    : "No active class assigned";
 
   // ========================================
   // MESSAGE HANDLER
@@ -219,8 +262,8 @@ function StudentProfile() {
 
       formData.append("file", file);
 
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/student/profile-picture`,
+      const response = await apiFetch(
+        "/api/student/profile-picture",
         {
           method: "POST",
           headers: {
@@ -423,10 +466,7 @@ function StudentProfile() {
 
               <div className="profile-overview-item">
                 <GraduationCap size={16} />
-                <span>
-                  {profile.gradeLevel || "Grade not assigned"}
-                  {profile.section ? ` - ${profile.section}` : ""}
-                </span>
+                <span>{classPlacement || "Grade not assigned"}</span>
               </div>
 
               <div className="profile-overview-item">
@@ -558,11 +598,11 @@ function StudentProfile() {
                   </div>
 
                   <div className="profile-field">
-                    <label>Grade Level</label>
+                    <label>Class Grade Level</label>
                     <div className="profile-input-wrapper">
                       <GraduationCap size={16} />
                       <input
-                        value={profile.gradeLevel}
+                        value={primaryClass?.gradeLevel || ""}
                         disabled
                         readOnly
                       />
@@ -570,11 +610,11 @@ function StudentProfile() {
                   </div>
 
                   <div className="profile-field">
-                    <label>Section</label>
+                    <label>Class Section</label>
                     <div className="profile-input-wrapper">
                       <BookOpen size={16} />
                       <input
-                        value={profile.section}
+                        value={primaryClass?.section || ""}
                         disabled
                         readOnly
                       />

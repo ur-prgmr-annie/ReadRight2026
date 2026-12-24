@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import { apiFetch } from "../../apiClient";
 import {
   getStudentActivities,
   getStudentSubmissions,
@@ -31,7 +32,6 @@ import {
 import "./StudentDashboard.css";
 import "./WritingWorkshop.css";
 
-const API_BASE_URL = "http://localhost:3000";
 
 function formatDate(value) {
   if (!value) return "No deadline";
@@ -321,8 +321,8 @@ function WritingWorkshop() {
 
       const headers = await getAttachmentHeaders();
 
-      const response = await fetch(
-        `${API_BASE_URL}/api/writing-activities/${encodeURIComponent(
+      const response = await apiFetch(
+        `/api/writing-activities/${encodeURIComponent(
           selectedAssignment.id
         )}/view`,
         {
@@ -378,8 +378,8 @@ function WritingWorkshop() {
 
       const headers = await getAttachmentHeaders();
 
-      const response = await fetch(
-        `${API_BASE_URL}/api/writing-activities/${encodeURIComponent(
+      const response = await apiFetch(
+        `/api/writing-activities/${encodeURIComponent(
           selectedAssignment.id
         )}/download`,
         {
@@ -532,8 +532,8 @@ function WritingWorkshop() {
 
       const token = await currentUser.getIdToken();
 
-      const response = await fetch(
-        `${API_BASE_URL}/api/writing-assistant/review`,
+      const response = await apiFetch(
+        "/api/writing-assistant/review",
         {
           method: "POST",
           headers: {

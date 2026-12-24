@@ -8,9 +8,10 @@ import {
   CheckCheck,
   X
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
+import { getStudentClasses } from "../../firebase/classService";
 
 import {
   subscribeToStudentNotifications,
@@ -23,18 +24,52 @@ import "./StudentTopbar.css";
 function StudentTopbar() {
   const { currentUser, userProfile } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [loadingNotifications, setLoadingNotifications] = useState(true);
   const [notificationError, setNotificationError] = useState("");
   const [updatingNotifications, setUpdatingNotifications] = useState(false);
+  const [studentClass, setStudentClass] = useState(null);
 
   const notificationRef = useRef(null);
 
   const unreadCount = notifications.filter(
     (notification) => notification.isRead !== true
   ).length;
+
+  // =====================================
+  // LOAD CURRENT CLASS DETAILS
+  // =====================================
+
+  useEffect(() => {
+    let active = true;
+
+    if (!currentUser?.uid) {
+      setStudentClass(null);
+      return () => {
+        active = false;
+      };
+    }
+
+    getStudentClasses(currentUser.uid)
+      .then((classes) => {
+        if (active) {
+          setStudentClass(classes[0] || null);
+        }
+      })
+      .catch((error) => {
+        console.error("Unable to load student class details:", error);
+        if (active) {
+          setStudentClass(null);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.uid, location.pathname]);
 
   // =====================================
   // SUBSCRIBE TO NOTIFICATIONS
@@ -111,8 +146,8 @@ function StudentTopbar() {
     : "S";
 
   const gradeSection = [
-    userProfile?.gradeLevel,
-    userProfile?.section ? `Section ${userProfile.section}` : ""
+    studentClass?.gradeLevel,
+    studentClass?.section ? `Section ${studentClass.section}` : ""
   ]
     .filter(Boolean)
     .join(" - ");

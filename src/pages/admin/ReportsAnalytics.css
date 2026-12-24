@@ -4,6 +4,66 @@
   color: #263445;
 }
 
+.admin-reports-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  border: 1px solid #f1c1bd;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #a3332b;
+  font-size: 12px;
+}
+
+.admin-reports-error button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #17365d;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-user-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.admin-user-report-filters label,
+.admin-user-report-filters select {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid #dce3ea;
+  border-radius: 7px;
+  background: #fff;
+  color: #53657a;
+  font: inherit;
+  font-size: 12px;
+}
+
+.admin-user-report-filters label { flex: 1; min-width: 180px; }
+.admin-user-report-filters input { width: 100%; border: 0; outline: 0; color: #263445; font: inherit; }
+.admin-user-report-filters select { cursor: pointer; }
+.admin-reports-table { min-width: 1040px; }
+.admin-reports-name-cell { display: flex; align-items: center; gap: 9px; }
+.admin-reports-name-cell strong,
+.admin-reports-name-cell span { display: block; }
+.admin-reports-name-cell strong { color: #263445; font-weight: 650; }
+.admin-reports-name-cell span { margin-top: 3px; color: #8793a1; font-size: 10px; }
+.admin-reports-stat-card > div:last-child > span { display: block; margin-bottom: 5px; color: #7b8794; font-size: 11px; }
+.admin-reports-stat-card > div:last-child > strong { color: #17365d; font-size: 25px; }
+
 .admin-reports-header {
   display: flex;
   justify-content: space-between;

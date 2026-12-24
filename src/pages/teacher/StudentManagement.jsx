@@ -83,11 +83,9 @@ function StudentManagement() {
         studentId.toLowerCase().includes(searchTerm.toLowerCase()) ||
         email.toLowerCase().includes(searchTerm.toLowerCase());
 
-      const grade = student.gradeLevel || "";
-
       const matchesGrade =
         gradeFilter === "All Grades" ||
-        grade === gradeFilter;
+        student.classes.some((classItem) => classItem.gradeLevel === gradeFilter);
 
       const status = student.studentStatus || "unknown";
 
@@ -139,8 +137,8 @@ function StudentManagement() {
       student.studentId,
       student.fullName,
       student.email,
-      student.gradeLevel,
-      student.section,
+      student.classes.map((item) => item.gradeLevel).join("; "),
+      student.classes.map((item) => item.section).join("; "),
       student.studentStatus,
       student.classes.map((item) => item.className).join("; ")
     ]);
@@ -361,7 +359,7 @@ function StudentManagement() {
               <tr>
                 <th>STUDENT</th>
                 <th>STUDENT ID</th>
-                <th>GRADE & SECTION</th>
+                <th>ENROLLED CLASS GRADE & SECTION</th>
                 <th>ENROLLED CLASSES</th>
                 <th>STATUS</th>
                 <th>ACTION</th>
@@ -388,8 +386,16 @@ function StudentManagement() {
 
                   <td>
                     <div className="sm-grade-info">
-                      <strong>{student.gradeLevel || "Not specified"}</strong>
-                      <small>{student.section || "No section"}</small>
+                      <strong>
+                        {student.classes.length === 1
+                          ? student.classes[0].gradeLevel || "Grade not specified"
+                          : `${student.classes.length} enrolled classes`}
+                      </strong>
+                      <small>
+                        {student.classes
+                          .map((classItem) => `${classItem.gradeLevel || "Grade not specified"} - ${classItem.section || "No section"}`)
+                          .join(", ")}
+                      </small>
                     </div>
                   </td>
 
@@ -476,13 +482,12 @@ function StudentManagement() {
               </div>
 
               <div>
-                <span>Grade Level</span>
-                <strong>{selectedStudent.gradeLevel || "Not specified"}</strong>
-              </div>
-
-              <div>
-                <span>Section</span>
-                <strong>{selectedStudent.section || "Not specified"}</strong>
+                <span>Enrolled Class Sections</span>
+                <strong>
+                  {selectedStudent.classes
+                    .map((classItem) => `${classItem.gradeLevel || "Grade not specified"} - ${classItem.section || "No section"}`)
+                    .join(", ") || "No enrolled classes"}
+                </strong>
               </div>
 
               <div>

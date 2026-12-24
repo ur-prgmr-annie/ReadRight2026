@@ -13,8 +13,10 @@ import {
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
+import { apiFetch } from "../apiClient";
 
 const NOTIFICATIONS_COLLECTION = "notifications";
+export const TEACHER_NOTIFICATIONS_UPDATED_EVENT = "teacher-notifications-updated";
 
 // =====================================
 // VERIFY AUTHENTICATED STUDENT
@@ -153,6 +155,90 @@ export const markAllNotificationsAsRead = async (studentId) => {
   });
 
   await batch.commit();
+
+  return true;
+};
+
+// =====================================
+// TEACHER NOTIFICATIONS
+// =====================================
+
+const requestTeacherNotifications = async (teacherId, path, method = "GET") => {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error("You must be logged in.");
+  if (currentUser.uid !== teacherId) {
+    throw new Error("You are not authorized to access these notifications.");
+  }
+
+  const token = await currentUser.getIdToken();
+  const response = await apiFetch(`/api${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Unable to process teacher notifications.");
+  }
+
+  return result;
+};
+
+export const getTeacherNotifications = async (teacherId) => {
+  const result = await requestTeacherNotifications(teacherId, "/teacher/notifications");
+  return result.notifications || [];
+};
+
+export const markTeacherNotificationAsRead = async (teacherId, notificationId) => {
+  if (!notificationId) throw new Error("A valid notification ID is required.");
+  await requestTeacherNotifications(
+    teacherId,
+    `/teacher/notifications/${encodeURIComponent(notificationId)}/read`,
+    "PATCH"
+  );
+  window.dispatchEvent(new Event(TEACHER_NOTIFICATIONS_UPDATED_EVENT));
+};
+
+export const markAllTeacherNotificationsAsRead = async (teacherId) => {
+  await requestTeacherNotifications(
+    teacherId,
+    "/teacher/notifications/read-all",
+    "POST"
+  );
+  window.dispatchEvent(new Event(TEACHER_NOTIFICATIONS_UPDATED_EVENT));
+};
+
+export const deleteTeacherNotification = async (teacherId, notificationId) => {
+  if (!notificationId) throw new Error("A valid notification ID is required.");
+  await requestTeacherNotifications(
+    teacherId,
+    `/teacher/notifications/${encodeURIComponent(notificationId)}`,
+    "DELETE"
+  );
+  window.dispatchEvent(new Event(TEACHER_NOTIFICATIONS_UPDATED_EVENT));
+};
+
+export const createTeacherSubmissionNotification = async (studentId, activityId) => {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error("You must be logged in.");
+  if (currentUser.uid !== studentId) {
+    throw new Error("You are not authorized to report this submission.");
+  }
+
+  const token = await currentUser.getIdToken();
+  const response = await apiFetch("/api/student/notifications/submission", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ activityId }),
+  });
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Unable to notify the teacher.");
+  }
 
   return true;
 };

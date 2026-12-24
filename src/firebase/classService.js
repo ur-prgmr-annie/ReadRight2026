@@ -7,16 +7,17 @@ import {
   query,
   where,
   runTransaction,
+  updateDoc,
   serverTimestamp
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
+import { apiFetch } from "../apiClient";
 
 const CLASSES_COLLECTION = "classes";
 const CLASS_CODES_COLLECTION = "classCodes";
 const ENROLLMENTS_COLLECTION = "classEnrollments";
 
-const API_BASE_URL = "http://localhost:3000/api";
 
 // =====================================
 // AUTHENTICATION VALIDATION
@@ -164,6 +165,40 @@ export const getTeacherClasses = async (teacherId) => {
 };
 
 // =====================================
+// UPDATE CLASS DETAILS
+// =====================================
+
+export const updateClassDetails = async (teacherId, classId, classData) => {
+  getAuthenticatedUser(teacherId);
+
+  const className = classData?.className?.trim();
+  const section = classData?.section?.trim();
+  const gradeLevel = classData?.gradeLevel;
+  const schoolYear = classData?.schoolYear?.trim();
+
+  if (!classId || !className || !gradeLevel || !section || !schoolYear) {
+    throw new Error("Please complete all required class information.");
+  }
+
+  const classRef = doc(db, CLASSES_COLLECTION, classId);
+  const classSnapshot = await getDoc(classRef);
+
+  if (!classSnapshot.exists() || classSnapshot.data().teacherId !== teacherId) {
+    throw new Error("You cannot edit this class.");
+  }
+
+  await updateDoc(classRef, {
+    className,
+    gradeLevel,
+    section,
+    schoolYear,
+    updatedAt: serverTimestamp()
+  });
+
+  return { id: classId, ...classSnapshot.data(), className, gradeLevel, section, schoolYear };
+};
+
+// =====================================
 // ENROLL STUDENT USING CLASS CODE
 // =====================================
 
@@ -273,8 +308,8 @@ export const assignStudentToClass = async (
 
   const token = await currentUser.getIdToken();
 
-  const response = await fetch(
-    `${API_BASE_URL}/teacher/manual-enrollment`,
+  const response = await apiFetch(
+    "/api/teacher/manual-enrollment",
     {
       method: "POST",
       headers: {
@@ -352,8 +387,8 @@ export const getClassRoster = async (teacherId, classId) => {
 
   const token = await currentUser.getIdToken();
 
-  const response = await fetch(
-    `${API_BASE_URL}/teacher/classes/${encodeURIComponent(classId)}/roster`,
+  const response = await apiFetch(
+    `/api/teacher/classes/${encodeURIComponent(classId)}/roster`,
     {
       method: "GET",
       headers: {

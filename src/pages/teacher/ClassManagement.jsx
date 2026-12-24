@@ -9,6 +9,7 @@ import {
   getClassEnrollments,
   assignStudentToClass,
   getClassRoster,
+  updateClassDetails,
 } from "../../firebase/classService";
 
 import { searchStudents } from "../../firebase/studentDirectoryService";
@@ -39,6 +40,9 @@ function ClassManagement() {
     section: "",
     schoolYear: "",
   });
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
 
   // ENROLLMENT CODE
   const [copiedCode, setCopiedCode] = useState(false);
@@ -163,6 +167,7 @@ function ClassManagement() {
     }));
 
     setCreateError("");
+    setDetailsError("");
   };
 
   // =====================================
@@ -235,6 +240,47 @@ function ClassManagement() {
       );
     } finally {
       setCreating(false);
+    }
+  };
+
+  const openClassEditor = (classItem = selectedClass) => {
+    if (!classItem) return;
+
+    setSelectedClass(classItem);
+    setClassForm({
+      className: classItem.className || "",
+      gradeLevel: classItem.gradeLevel || "",
+      section: classItem.section || "",
+      schoolYear: classItem.schoolYear || "",
+    });
+    setDetailsError("");
+    setEditingDetails(true);
+  };
+
+  const handleUpdateClassDetails = async (e) => {
+    e.preventDefault();
+    const currentUser = auth.currentUser;
+    if (!currentUser || !selectedClass) {
+      setDetailsError("Your session has expired. Please log in again.");
+      return;
+    }
+
+    try {
+      setSavingDetails(true);
+      setDetailsError("");
+      const updatedClass = await updateClassDetails(
+        currentUser.uid,
+        selectedClass.id,
+        classForm
+      );
+      const loadedClasses = await loadClasses(true);
+      const refreshedClass = loadedClasses?.find((item) => item.id === selectedClass.id);
+      setSelectedClass({ ...updatedClass, ...(refreshedClass || {}) });
+      setEditingDetails(false);
+    } catch (err) {
+      setDetailsError(err.message || "Unable to update class details.");
+    } finally {
+      setSavingDetails(false);
     }
   };
 
@@ -678,17 +724,31 @@ function ClassManagement() {
                     </td>
 
                     <td>
-                      <button
-                        type="button"
-                        className="class-view-btn"
-                        onClick={() => {
-                          setCopiedCode(false);
-                          resetStudentSearch();
-                          setSelectedClass(item);
-                        }}
-                      >
-                        View Details
-                      </button>
+                      <div className="class-row-actions">
+                        <button
+                          type="button"
+                          className="class-view-btn"
+                          onClick={() => {
+                            setCopiedCode(false);
+                            setEditingDetails(false);
+                            resetStudentSearch();
+                            setSelectedClass(item);
+                          }}
+                        >
+                          View Details
+                        </button>
+                        <button
+                          type="button"
+                          className="class-view-btn"
+                          onClick={() => {
+                            setCopiedCode(false);
+                            resetStudentSearch();
+                            openClassEditor(item);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      </div>
                     </td>
 
                   </tr>
@@ -895,7 +955,34 @@ function ClassManagement() {
             </div>
 
             {/* CLASS INFORMATION */}
-            <div className="class-modal-details">
+            {editingDetails ? (
+              <form className="create-class-form" onSubmit={handleUpdateClassDetails}>
+                {detailsError && <div className="create-class-error">{detailsError}</div>}
+                <div className="create-class-field full-width">
+                  <label htmlFor="editClassName">Class Name <span>*</span></label>
+                  <input id="editClassName" name="className" value={classForm.className} onChange={handleFormChange} required />
+                </div>
+                <div className="create-class-field">
+                  <label htmlFor="editGradeLevel">Grade Level <span>*</span></label>
+                  <select id="editGradeLevel" name="gradeLevel" value={classForm.gradeLevel} onChange={handleFormChange} required>
+                    <option value="">Select grade level</option>
+                    {["Grade 7", "Grade 8", "Grade 9", "Grade 10"].map((grade) => <option key={grade} value={grade}>{grade}</option>)}
+                  </select>
+                </div>
+                <div className="create-class-field">
+                  <label htmlFor="editSection">Section <span>*</span></label>
+                  <input id="editSection" name="section" value={classForm.section} onChange={handleFormChange} required />
+                </div>
+                <div className="create-class-field full-width">
+                  <label htmlFor="editSchoolYear">School Year <span>*</span></label>
+                  <input id="editSchoolYear" name="schoolYear" value={classForm.schoolYear} onChange={handleFormChange} required />
+                </div>
+                <div className="class-modal-footer">
+                  <button type="button" onClick={() => { setEditingDetails(false); setDetailsError(""); }}>Cancel</button>
+                  <button type="submit" className="class-primary-btn" disabled={savingDetails}>{savingDetails ? "Saving..." : "Save Changes"}</button>
+                </div>
+              </form>
+            ) : <div className="class-modal-details">
 
               <div>
                 <span>Class ID</span>
@@ -964,7 +1051,13 @@ function ClassManagement() {
                 </strong>
               </div>
 
-            </div>
+            </div>}
+
+            {!editingDetails && (
+              <div className="class-modal-footer">
+                <button type="button" className="class-primary-btn" onClick={openClassEditor}>Edit Class Details</button>
+              </div>
+            )}
 
             {/* STUDENT INSTRUCTIONS */}
             <div className="enrollment-instructions">
@@ -993,7 +1086,7 @@ function ClassManagement() {
                 ENROLLED STUDENTS / CLASS ROSTER
             ===================================== */}
 
-            <div className="class-roster-section">
+              <div className="class-roster-section">
 
               <div className="class-roster-heading">
                 <div>
@@ -1053,7 +1146,7 @@ function ClassManagement() {
                     <thead>
                       <tr>
                         <th>STUDENT</th>
-                        <th>GRADE & SECTION</th>
+                        <th>CLASS GRADE & SECTION</th>
                         <th>ENROLLMENT METHOD</th>
                         <th>DATE ENROLLED</th>
                       </tr>
@@ -1085,10 +1178,10 @@ function ClassManagement() {
                           <td>
                             <div className="roster-grade-section">
                               <strong>
-                                {student.gradeLevel || "Not specified"}
+                                {student.classGradeLevel || selectedClass.gradeLevel || "Not specified"}
                               </strong>
                               <span>
-                                {student.section || "No section"}
+                                {student.classSection || selectedClass.section || "No section"}
                               </span>
                             </div>
                           </td>
@@ -1227,7 +1320,7 @@ function ClassManagement() {
                         <span>{student.email}</span>
 
                         <small>
-                          {student.gradeLevel || "Grade not specified"}
+                          Profile: {student.gradeLevel || "Grade not specified"}
                           {student.section
                             ? ` • ${student.section}`
                             : ""}

@@ -1,13 +1,43 @@
 
 import {
+  collection,
   doc,
+  getDocs,
   getDoc,
   setDoc,
   updateDoc,
   serverTimestamp
 } from "firebase/firestore";
 
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
+
+// Admin user directory is limited to accounts with the Firebase admin claim.
+export const getAdminUsers = async () => {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error("You must be logged in to view registered accounts.");
+
+  const token = await currentUser.getIdTokenResult(true);
+  if (token.claims.admin !== true) throw new Error("Administrator access is required.");
+
+  const snapshot = await getDocs(collection(db, "users"));
+  return snapshot.docs.map((userDoc) => {
+    const data = userDoc.data();
+    const createdAt = data.createdAt?.toDate ? data.createdAt.toDate() : null;
+    const role = String(data.role || "unknown").toLowerCase();
+    return {
+      id: userDoc.id,
+      name: `${data.firstName || ""} ${data.lastName || ""}`.trim() || data.email || "Unnamed account",
+      email: data.email || "",
+      role,
+      grade: role === "student" ? (data.gradeLevel || "—") : "—",
+      status: String(data.status || "unknown").toLowerCase(),
+      dateCreated: createdAt ? createdAt.toLocaleDateString() : "—",
+      createdAt,
+      schoolName: data.schoolName || "",
+      position: data.position || "",
+    };
+  }).sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+};
 
 // ========================================
 // CREATE STUDENT PROFILE

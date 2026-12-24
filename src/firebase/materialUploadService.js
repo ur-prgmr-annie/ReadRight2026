@@ -1,7 +1,6 @@
 
 import { auth } from "./firebase";
-
-const API_BASE_URL = "http://localhost:3000";
+import { apiFetch } from "../apiClient";
 
 const ALLOWED_TYPES = [
   "application/pdf",
@@ -37,8 +36,8 @@ export const uploadReadingMaterialFile = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(
-    `${API_BASE_URL}/api/teacher/materials/upload`,
+  const response = await apiFetch(
+    "/api/teacher/materials/upload",
     {
       method: "POST",
       headers: {

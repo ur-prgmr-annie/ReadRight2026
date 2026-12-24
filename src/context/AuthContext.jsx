@@ -7,8 +7,9 @@ import {
 } from "react";
 
 import { onAuthStateChanged } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
 
-import { auth } from "../firebase/firebase";
+import { auth, db } from "../firebase/firebase";
 import { getUserProfile } from "../firebase/userService";
 
 // Create authentication context
@@ -21,13 +22,22 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
 
+  const refreshUserProfile = async () => {
+    if (!currentUser?.uid) return null;
+    const profile = await getUserProfile(currentUser.uid);
+    setUserProfile(profile);
+    return profile;
+  };
+
   useEffect(() => {
     let active = true;
+    let unsubscribeProfile = null;
 
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
         if (!active) return;
+
+        unsubscribeProfile?.();
+        unsubscribeProfile = null;
 
         setLoading(true);
         setAuthError("");
@@ -40,31 +50,30 @@ export function AuthProvider({ children }) {
         }
 
         setCurrentUser(user);
-
-        try {
-          const profile = await getUserProfile(user.uid);
-
-          if (!active) return;
-
-          setUserProfile(profile);
-        } catch (error) {
-          console.error("Error loading authenticated user:", error);
-
-          if (!active) return;
-
-          setUserProfile(null);
-          setAuthError("Unable to load your account profile.");
-        } finally {
-          if (active) {
+        unsubscribeProfile = onSnapshot(
+          doc(db, "users", user.uid),
+          (profileSnapshot) => {
+            if (!active) return;
+            setUserProfile(profileSnapshot.exists()
+              ? { id: profileSnapshot.id, ...profileSnapshot.data() }
+              : null);
+            setAuthError("");
+            setLoading(false);
+          },
+          (error) => {
+            console.error("Error loading authenticated user profile:", error);
+            if (!active) return;
+            setUserProfile(null);
+            setAuthError("Unable to load your account profile. Check your connection and retry.");
             setLoading(false);
           }
-        }
-      }
-    );
+        );
+      });
 
     return () => {
       active = false;
       unsubscribe();
+      unsubscribeProfile?.();
     };
   }, []);
 
@@ -73,6 +82,7 @@ export function AuthProvider({ children }) {
     userProfile,
     loading,
     authError,
+    refreshUserProfile,
     isAuthenticated: !!currentUser,
     role: userProfile?.role || null
   };

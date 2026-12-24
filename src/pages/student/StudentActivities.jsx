@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { apiFetch } from "../../apiClient";
 
 import {
   getStudentActivities,
@@ -10,7 +11,6 @@ import {
 
 import "./StudentActivities.css";
 
-const API_BASE_URL = "http://localhost:3000";
 
 function StudentActivities() {
   const { currentUser, userProfile, loading: authLoading } = useAuth();
@@ -281,8 +281,8 @@ function StudentActivities() {
     setError("");
     try {
       const token = await currentUser.getIdToken();
-      const response = await fetch(
-        `${API_BASE_URL}/api/writing-activities/${encodeURIComponent(selectedActivity.id)}/view`,
+      const response = await apiFetch(
+        `/api/writing-activities/${encodeURIComponent(selectedActivity.id)}/view`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       if (!response.ok) {

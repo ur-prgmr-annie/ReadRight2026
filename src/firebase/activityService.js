@@ -13,6 +13,8 @@ import {
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
+import { createTeacherSubmissionNotification } from "./notificationService";
+import { apiFetch } from "../apiClient";
 
 const ACTIVITIES_COLLECTION = "activities";
 const ENROLLMENTS_COLLECTION = "classEnrollments";
@@ -713,6 +715,12 @@ export const submitStudentActivity = async (
       await setDoc(submissionRef, submissionData);
     }
 
+    try {
+      await createTeacherSubmissionNotification(studentId, activity.id);
+    } catch (notificationError) {
+      console.error("Unable to notify teacher about submission:", notificationError);
+    }
+
     return true;
 
   } catch (error) {
@@ -725,7 +733,6 @@ export const submitStudentActivity = async (
 // UPLOAD WRITING WORKSHOP FILE
 // =====================================
 
-const WRITING_UPLOAD_API = "http://localhost:3000";
 
 const VALID_WRITING_FILE_TYPES = [
   "application/pdf",
@@ -759,8 +766,8 @@ export const uploadWritingActivityFile = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(
-    `${WRITING_UPLOAD_API}/api/teacher/writing-activities/upload`,
+  const response = await apiFetch(
+    "/api/teacher/writing-activities/upload",
     {
       method: "POST",
       headers: {

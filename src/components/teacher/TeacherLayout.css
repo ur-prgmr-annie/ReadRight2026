@@ -84,14 +84,23 @@
   cursor: pointer;
 }
 
-.teacher-notification-dot {
+.teacher-notification-count {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 7px;
-  height: 7px;
-  background: #D96B27;
-  border-radius: 50%;
+  top: -3px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 20px;
+  background: #d96b27;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+  box-sizing: border-box;
 }
 
 .teacher-topbar-divider {

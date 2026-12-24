@@ -1,300 +1,295 @@
-
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  Bell,
+  BookOpen,
+  Check,
+  CheckCheck,
+  FileText,
+  GraduationCap,
+  Mail,
+  RefreshCw,
+  X,
+} from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import {
+  deleteTeacherNotification,
+  getTeacherNotifications,
+  markAllTeacherNotificationsAsRead,
+  markTeacherNotificationAsRead,
+  TEACHER_NOTIFICATIONS_UPDATED_EVENT,
+} from "../../firebase/notificationService";
 import "./TeacherNotifications.css";
 
+const getNotificationDate = (timestamp) => {
+  if (!timestamp) return null;
+  if (typeof timestamp.toDate === "function") return timestamp.toDate();
+  if (timestamp instanceof Date) return timestamp;
+  if (typeof timestamp === "string" || typeof timestamp === "number") {
+    const date = new Date(timestamp);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  return null;
+};
+
+const formatRelativeTime = (timestamp) => {
+  const date = getNotificationDate(timestamp);
+  if (!date) return "Just now";
+
+  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+  return date.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
+};
+
+const formatNotificationDate = (timestamp) => {
+  const date = getNotificationDate(timestamp);
+  if (!date) return "Recently";
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) return "Today";
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date.toLocaleDateString("en-PH", { month: "short", day: "numeric" });
+};
+
+const notificationIcon = (type) => {
+  if (type === "submission") return FileText;
+  if (type === "reading") return BookOpen;
+  if (type === "grammar") return GraduationCap;
+  return Bell;
+};
+
 function TeacherNotifications() {
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
-
+  const [notifications, setNotifications] = useState([]);
   const [activeFilter, setActiveFilter] = useState("All");
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      type: "submission",
-      title: "New Student Submission",
-      message:
-        "Maria Santos submitted her Reading Comprehension Activity for Grade 7.",
-      time: "10 minutes ago",
-      date: "Today",
-      unread: true,
-      icon: "📝",
-      action: "View Submission",
-      link: "/teacher/submissions",
-    },
-    {
-      id: 2,
-      type: "reminder",
-      title: "Pending Evaluations",
-      message:
-        "You have 12 student submissions waiting for evaluation.",
-      time: "1 hour ago",
-      date: "Today",
-      unread: true,
-      icon: "⏰",
-      action: "Review Submissions",
-      link: "/teacher/submissions",
-    },
-    {
-      id: 3,
-      type: "student",
-      title: "Student Progress Update",
-      message:
-        "Juan Dela Cruz improved his Reading Comprehension score by 10%.",
-      time: "3 hours ago",
-      date: "Today",
-      unread: true,
-      icon: "📈",
-      action: "View Students",
-      link: "/teacher/students",
-    },
-    {
-      id: 4,
-      type: "announcement",
-      title: "School Announcement",
-      message:
-        "The monthly academic performance review will be held this Friday.",
-      time: "Yesterday",
-      date: "Yesterday",
-      unread: false,
-      icon: "📢",
-      action: "View Dashboard",
-      link: "/teacher/dashboard",
-    },
-    {
-      id: 5,
-      type: "submission",
-      title: "New Assignment Submission",
-      message:
-        "Angela Reyes submitted her Grammar Practice Activity for Grade 8.",
-      time: "Yesterday",
-      date: "Yesterday",
-      unread: false,
-      icon: "📚",
-      action: "View Submission",
-      link: "/teacher/submissions",
-    },
-    {
-      id: 6,
-      type: "system",
-      title: "Reading Material Updated",
-      message:
-        "The reading material library has been successfully updated.",
-      time: "2 days ago",
-      date: "Earlier",
-      unread: false,
-      icon: "📖",
-      action: "View Materials",
-      link: "/teacher/reading-materials",
-    },
-    {
-      id: 7,
-      type: "reminder",
-      title: "Activity Deadline Reminder",
-      message:
-        "Your Grade 9 Writing Activity is scheduled for evaluation.",
-      time: "3 days ago",
-      date: "Earlier",
-      unread: false,
-      icon: "📅",
-      action: "View Activities",
-      link: "/teacher/activities",
-    },
-  ]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busyNotificationId, setBusyNotificationId] = useState("");
+  const [markingAll, setMarkingAll] = useState(false);
+  const [error, setError] = useState("");
 
-  const unreadCount = notifications.filter(
-    (notification) => notification.unread
-  ).length;
+  const loadNotifications = useCallback(async (background = false) => {
+    if (!currentUser?.uid) {
+      setNotifications([]);
+      setLoading(false);
+      return;
+    }
 
-  const filteredNotifications = notifications.filter((notification) => {
-    if (activeFilter === "Unread") return notification.unread;
-    if (activeFilter === "Read") return !notification.unread;
+    if (background) setRefreshing(true);
+    else setLoading(true);
+    setError("");
+
+    try {
+      const result = await getTeacherNotifications(currentUser.uid);
+      setNotifications(result);
+    } catch (loadError) {
+      console.error("Teacher notification loading error:", loadError);
+      setError(loadError.message || "Unable to load notifications.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [currentUser?.uid]);
+
+  useEffect(() => {
+    loadNotifications();
+    const intervalId = window.setInterval(() => loadNotifications(true), 30000);
+    const handleNotificationChange = () => loadNotifications(true);
+    window.addEventListener(TEACHER_NOTIFICATIONS_UPDATED_EVENT, handleNotificationChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener(TEACHER_NOTIFICATIONS_UPDATED_EVENT, handleNotificationChange);
+    };
+  }, [loadNotifications]);
+
+  const unreadCount = notifications.filter((notification) => notification.isRead !== true).length;
+  const filteredNotifications = useMemo(() => notifications.filter((notification) => {
+    if (activeFilter === "Unread") return notification.isRead !== true;
+    if (activeFilter === "Read") return notification.isRead === true;
     return true;
-  });
+  }), [notifications, activeFilter]);
 
-  const markAsRead = (id) => {
-    setNotifications((previous) =>
-      previous.map((notification) =>
-        notification.id === id
-          ? { ...notification, unread: false }
-          : notification
-      )
-    );
+  const markAsRead = async (notification) => {
+    if (notification.isRead === true) return true;
+    try {
+      setBusyNotificationId(notification.id);
+      await markTeacherNotificationAsRead(currentUser.uid, notification.id);
+      setNotifications((previous) => previous.map((item) =>
+        item.id === notification.id ? { ...item, isRead: true } : item
+      ));
+      return true;
+    } catch (actionError) {
+      setError(actionError.message || "Unable to mark notification as read.");
+      return false;
+    } finally {
+      setBusyNotificationId("");
+    }
   };
 
-  const markAllAsRead = () => {
-    setNotifications((previous) =>
-      previous.map((notification) => ({
-        ...notification,
-        unread: false,
-      }))
-    );
+  const markAllAsRead = async () => {
+    if (!unreadCount) return;
+    try {
+      setMarkingAll(true);
+      await markAllTeacherNotificationsAsRead(currentUser.uid);
+      setNotifications((previous) => previous.map((item) => ({ ...item, isRead: true })));
+    } catch (actionError) {
+      setError(actionError.message || "Unable to mark notifications as read.");
+    } finally {
+      setMarkingAll(false);
+    }
   };
 
-  const deleteNotification = (id) => {
-    setNotifications((previous) =>
-      previous.filter((notification) => notification.id !== id)
-    );
+  const removeNotification = async (notificationId) => {
+    try {
+      setBusyNotificationId(notificationId);
+      await deleteTeacherNotification(currentUser.uid, notificationId);
+      setNotifications((previous) => previous.filter((item) => item.id !== notificationId));
+    } catch (actionError) {
+      setError(actionError.message || "Unable to delete notification.");
+    } finally {
+      setBusyNotificationId("");
+    }
   };
 
-  const handleNotificationAction = (notification) => {
-    markAsRead(notification.id);
-    navigate(notification.link);
+  const handleNotificationAction = async (notification) => {
+    if (await markAsRead(notification)) {
+      navigate(notification.link || "/teacher/submissions");
+    }
   };
 
   return (
     <div className="teacher-notifications-page">
-      {/* PAGE HEADER */}
       <div className="teacher-notifications-header">
         <div>
-          <span className="teacher-notifications-label">
-            TEACHER PORTAL
-          </span>
+          <span className="teacher-notifications-label">TEACHER PORTAL</span>
           <h1>Notifications</h1>
-          <p>
-            Stay updated with student activities, submissions, and
-            important announcements.
-          </p>
+          <p>Stay updated with student submissions and important class activity.</p>
         </div>
-
-        <button
-          className="mark-all-read-btn"
-          onClick={markAllAsRead}
-          disabled={unreadCount === 0}
-        >
-          ✓ Mark All as Read
-        </button>
+        <div className="teacher-notification-header-actions">
+          <button
+            className="notification-refresh-btn"
+            type="button"
+            onClick={() => loadNotifications(true)}
+            disabled={refreshing}
+          >
+            <RefreshCw size={15} className={refreshing ? "refresh-spinning" : ""} />
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
+          <button
+            className="mark-all-read-btn"
+            type="button"
+            onClick={markAllAsRead}
+            disabled={unreadCount === 0 || markingAll}
+          >
+            <CheckCheck size={16} />
+            {markingAll ? "Marking..." : "Mark All as Read"}
+          </button>
+        </div>
       </div>
 
-      {/* NOTIFICATION SUMMARY */}
+      {error && (
+        <div className="teacher-notification-error">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button>
+        </div>
+      )}
+
       <div className="notification-summary">
         <div className="notification-summary-card">
-          <div className="notification-summary-icon blue">
-            🔔
-          </div>
-          <div>
-            <span>Total Notifications</span>
-            <h2>{notifications.length}</h2>
-          </div>
+          <div className="notification-summary-icon blue"><Bell size={20} /></div>
+          <div><span>Total Notifications</span><h2>{notifications.length}</h2></div>
         </div>
-
         <div className="notification-summary-card">
-          <div className="notification-summary-icon orange">
-            ✉
-          </div>
-          <div>
-            <span>Unread Notifications</span>
-            <h2>{unreadCount}</h2>
-          </div>
+          <div className="notification-summary-icon orange"><Mail size={20} /></div>
+          <div><span>Unread Notifications</span><h2>{unreadCount}</h2></div>
         </div>
-
         <div className="notification-summary-card">
-          <div className="notification-summary-icon teal">
-            ✓
-          </div>
-          <div>
-            <span>Read Notifications</span>
-            <h2>{notifications.length - unreadCount}</h2>
-          </div>
+          <div className="notification-summary-icon teal"><Check size={20} /></div>
+          <div><span>Read Notifications</span><h2>{notifications.length - unreadCount}</h2></div>
         </div>
       </div>
 
-      {/* NOTIFICATION LIST */}
       <div className="notifications-content-card">
         <div className="notifications-toolbar">
-          <div>
-            <h2>Recent Notifications</h2>
-            <p>Review your latest updates and reminders.</p>
-          </div>
-
+          <div><h2>Notifications</h2><p>New items appear as students submit class activities.</p></div>
           <div className="notification-filters">
             {["All", "Unread", "Read"].map((filter) => (
               <button
                 key={filter}
-                className={
-                  activeFilter === filter ? "active" : ""
-                }
+                type="button"
+                className={activeFilter === filter ? "active" : ""}
                 onClick={() => setActiveFilter(filter)}
               >
-                {filter}
-                {filter === "Unread" && unreadCount > 0 && (
-                  <span>{unreadCount}</span>
-                )}
+                {filter}{filter === "Unread" && unreadCount > 0 && <span>{unreadCount}</span>}
               </button>
             ))}
           </div>
         </div>
 
-        {filteredNotifications.length > 0 ? (
+        {loading ? (
+          <div className="notifications-empty-state"><RefreshCw size={23} className="refresh-spinning" /><p>Loading notifications...</p></div>
+        ) : filteredNotifications.length ? (
           <div className="notification-list">
-            {filteredNotifications.map((notification) => (
-              <div
-                className={`teacher-notification-item ${
-                  notification.unread ? "unread" : ""
-                }`}
-                key={notification.id}
-              >
-                <div className={`notification-type-icon ${notification.type}`}>
-                  {notification.icon}
-                </div>
-
-                <div className="notification-details">
-                  <div className="notification-title-row">
-                    <h3>{notification.title}</h3>
-                    {notification.unread && (
-                      <span className="notification-unread-dot" />
-                    )}
-                  </div>
-
-                  <p>{notification.message}</p>
-
-                  <div className="notification-meta">
-                    <span>{notification.time}</span>
-                    <span className="notification-meta-divider">•</span>
-                    <span>{notification.date}</span>
-                  </div>
-
-                  <button
-                    className="notification-action-btn"
-                    onClick={() =>
-                      handleNotificationAction(notification)
-                    }
-                  >
-                    {notification.action} →
-                  </button>
-                </div>
-
-                <div className="notification-item-actions">
-                  {notification.unread && (
+            {filteredNotifications.map((notification) => {
+              const Icon = notificationIcon(notification.type);
+              const busy = busyNotificationId === notification.id;
+              return (
+                <article className={`teacher-notification-item ${notification.isRead !== true ? "unread" : ""}`} key={notification.id}>
+                  <div className={`notification-type-icon ${notification.type}`}><Icon size={19} /></div>
+                  <div className="notification-details">
+                    <div className="notification-title-row">
+                      <h3>{notification.title || "Teacher notification"}</h3>
+                      {notification.isRead !== true && <span className="notification-unread-dot" />}
+                    </div>
+                    <p>{notification.message || "You have a new class update."}</p>
+                    <div className="notification-meta">
+                      <span>{formatRelativeTime(notification.createdAt)}</span>
+                      <span className="notification-meta-divider">·</span>
+                      <span>{formatNotificationDate(notification.createdAt)}</span>
+                    </div>
                     <button
-                      title="Mark as read"
-                      onClick={() => markAsRead(notification.id)}
+                      className="notification-action-btn"
+                      type="button"
+                      onClick={() => handleNotificationAction(notification)}
                     >
-                      ✓
+                      {notification.isRead === true ? "Open" : "Mark read and open"} →
                     </button>
-                  )}
-
-                  <button
-                    className="delete-notification-btn"
-                    title="Delete notification"
-                    onClick={() =>
-                      deleteNotification(notification.id)
-                    }
-                  >
-                    ×
-                  </button>
-                </div>
-              </div>
-            ))}
+                  </div>
+                  <div className="notification-item-actions">
+                    {notification.isRead !== true && (
+                      <button type="button" title="Mark as read" aria-label="Mark as read" disabled={busy} onClick={() => markAsRead(notification)}>
+                        <Check size={15} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="delete-notification-btn"
+                      title="Delete notification"
+                      aria-label="Delete notification"
+                      disabled={busy}
+                      onClick={() => removeNotification(notification.id)}
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         ) : (
           <div className="notifications-empty-state">
-            <div>🔔</div>
-            <h3>No notifications found</h3>
-            <p>
-              {activeFilter === "Unread"
-                ? "You are all caught up! There are no unread notifications."
-                : "There are no notifications in this category."}
-            </p>
+            <div><Bell size={24} /></div>
+            <h3>{activeFilter === "Unread" ? "You’re all caught up" : "No notifications yet"}</h3>
+            <p>{activeFilter === "Unread" ? "There are no unread notifications." : "Student activity updates will appear here."}</p>
           </div>
         )}
       </div>

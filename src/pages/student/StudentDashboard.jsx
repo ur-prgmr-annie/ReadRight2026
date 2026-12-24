@@ -1,288 +1,94 @@
-
-import {
-  BookOpen,
-  GraduationCap,
-  PenTool,
-  Trophy,
-  ArrowRight,
-  Clock,
-  Play,
-  Flame,
-  Target,
-  CalendarDays,
-  CheckCircle2
-} from "lucide-react";
-
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock, Flame, GraduationCap, Play, PenTool, RefreshCw, Target, Trophy } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { getStudentActivities, getStudentSubmissions } from "../../firebase/activityService";
+import { getStudentAchievementData } from "../../firebase/achievementService";
+import { getStudentGrammarProgress } from "../../firebase/grammarProgressService";
+import { getPublishedGrammarLessons } from "../../firebase/grammarLessonService";
+import { getRecommendedMaterials } from "../../firebase/materialService";
 import "./StudentDashboard.css";
 
-const activities = [
-  {
-    category: "READING",
-    title: "The Power of Perseverance",
-    description: "Improve your reading comprehension through an inspiring story.",
-    duration: "12 min read",
-    progress: 65,
-    color: "blue",
-    icon: BookOpen
-  },
-  {
-    category: "GRAMMAR",
-    title: "Mastering Verb Tenses",
-    description: "Learn how to use past, present, and future tenses correctly.",
-    duration: "15 min lesson",
-    progress: 30,
-    color: "orange",
-    icon: GraduationCap
-  },
-  {
-    category: "WRITING",
-    title: "Writing a Short Summary",
-    description: "Practice expressing important ideas in your own words.",
-    duration: "10 min activity",
-    progress: 0,
-    color: "teal",
-    icon: PenTool
-  }
-];
+const completedStatuses = new Set(["submitted", "graded", "completed"]);
+const dateValue = (value) => value?.toDate ? value.toDate() : value ? new Date(value) : null;
 
 function StudentDashboard() {
-  return (
-    <div className="student-page">
+  const { currentUser, userProfile, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-        <div className="dashboard-content">
+  const loadDashboard = useCallback(async () => {
+    if (!currentUser?.uid) return;
+    setLoading(true);
+    setError("");
+    const requests = await Promise.allSettled([
+      getStudentActivities(currentUser.uid),
+      getStudentSubmissions(currentUser.uid),
+      getStudentGrammarProgress(),
+      getPublishedGrammarLessons(),
+      getRecommendedMaterials(),
+      getStudentAchievementData(currentUser.uid),
+    ]);
+    const failed = requests.find((result) => result.status === "rejected");
+    if (failed) {
+      console.error("Unable to load student dashboard data:", failed.reason);
+      setError(failed.reason?.message || "Some dashboard data could not be loaded.");
+    }
+    const value = (index) => requests[index].status === "fulfilled" ? requests[index].value : [];
+    setDashboard({ activities: value(0), submissions: value(1), progress: value(2), lessons: value(3), materials: value(4), achievement: requests[5].status === "fulfilled" ? requests[5].value : null });
+    setLoading(false);
+  }, [currentUser?.uid]);
 
-          {/* Welcome Section */}
-          <section className="welcome-section">
-            <div>
-              <span className="welcome-date">
-                <CalendarDays size={15} />
-                YOUR LEARNING SPACE
-              </span>
+  useEffect(() => {
+    if (!authLoading && currentUser?.uid) loadDashboard();
+    else if (!authLoading) setLoading(false);
+  }, [authLoading, currentUser?.uid, loadDashboard]);
 
-              <h1>Hello, Student! <span>👋</span></h1>
+  const data = dashboard || { activities: [], submissions: [], progress: [], lessons: [], materials: [], achievement: null };
+  const submissionsByActivity = useMemo(() => new Map(data.submissions.map((submission) => [submission.activityId, submission])), [data.submissions]);
+  const pendingActivities = data.activities.filter((activity) => !completedStatuses.has(submissionsByActivity.get(activity.id)?.status));
+  const completedActivities = data.submissions.filter((submission) => completedStatuses.has(submission.status)).length;
+  const completedLessons = data.progress.filter((item) => item.status === "completed").length;
+  const lessonPercent = data.lessons.length ? Math.round((completedLessons / data.lessons.length) * 100) : 0;
+  const todayKey = new Date().toDateString();
+  const activityToday = (data.achievement?.learningEvents || []).filter((event) => event.date?.toDateString?.() === todayKey).length;
+  const name = userProfile?.firstName || currentUser?.displayName?.split(" ")[0] || "Student";
 
-              <p>
-                Ready to learn something new today?
-                Keep building your reading and writing skills.
-              </p>
-            </div>
+  const learningCards = [
+    ...pendingActivities.slice(0, 2).map((activity) => ({ id: `activity-${activity.id}`, category: String(activity.activityType || "activity").toUpperCase(), title: activity.title, description: activity.description || "Class activity assigned to you.", duration: activity.dueDate ? `Due ${dateValue(activity.dueDate)?.toLocaleDateString() || "soon"}` : "Class activity", progress: 0, color: activity.activityType === "grammar" ? "orange" : activity.activityType === "writing" ? "teal" : "blue", icon: activity.activityType === "writing" ? PenTool : BookOpen, action: () => navigate("/student/activities") })),
+    ...data.lessons.filter((lesson) => !data.progress.some((item) => item.lessonId === lesson.id && item.status === "completed")).slice(0, 3).map((lesson) => ({ id: `lesson-${lesson.id}`, category: "GRAMMAR", title: lesson.title, description: lesson.description || "Continue building your grammar skills.", duration: "Grammar lesson", progress: data.progress.find((item) => item.lessonId === lesson.id)?.progress || 0, color: "orange", icon: GraduationCap, action: () => navigate(`/student/grammar-lessons/${lesson.id}`) })),
+    ...data.materials.slice(0, 2).map((material) => ({ id: `material-${material.id}`, category: "READING", title: material.title, description: material.description || "A reading resource for your grade level.", duration: "Reading material", progress: 0, color: "blue", icon: BookOpen, action: () => navigate("/student/reading-library") })),
+  ].slice(0, 3);
 
-            <div className="welcome-badge">
-              <div className="welcome-badge-icon">
-                <Flame size={25} />
-              </div>
-              <div>
-                <strong>3-Day Streak</strong>
-                <span>Keep it going!</span>
-              </div>
-            </div>
-          </section>
+  const upcoming = pendingActivities.slice(0, 3);
+  const greeting = `${name}, here’s your learning progress and assigned work.`;
 
-          {/* Statistics */}
-          <section className="stats-grid">
+  return <div className="student-page"><div className="dashboard-content">
+    <section className="welcome-section"><div><span className="welcome-date"><CalendarDays size={15} /> YOUR LEARNING SPACE</span><h1>Hello, {name}!</h1><p>{greeting}</p></div><div className="welcome-badge"><div className="welcome-badge-icon"><Flame size={24} /></div><div><strong>{data.achievement?.currentStreak || 0}-Day Streak</strong><span>Based on your learning activity</span></div></div></section>
 
-            <div className="stat-card">
-              <div className="stat-icon stat-blue">
-                <BookOpen size={22} />
-              </div>
-              <div>
-                <span>Reading Progress</span>
-                <h2>72%</h2>
-                <small>12 materials completed</small>
-              </div>
-            </div>
+    {error && <div className="student-dashboard-error" role="alert">{error}<button type="button" onClick={loadDashboard}><RefreshCw size={14} /> Refresh</button></div>}
+    <section className="stats-grid">
+      {[
+        { label: "Completed Activities", value: completedActivities, caption: "Submitted or graded", icon: BookOpen, color: "stat-blue" },
+        { label: "Grammar Progress", value: `${lessonPercent}%`, caption: `${completedLessons} of ${data.lessons.length} lessons completed`, icon: GraduationCap, color: "stat-orange" },
+        { label: "Tasks To Do", value: pendingActivities.length, caption: "Assigned class activities", icon: PenTool, color: "stat-teal" },
+        { label: "Learning Points", value: data.achievement?.learningPoints || 0, caption: "Earned through completed work", icon: Trophy, color: "stat-purple" },
+      ].map((item) => <div className="stat-card" key={item.label}><div className={`stat-icon ${item.color}`}><item.icon size={21} /></div><div><span>{item.label}</span><h2>{loading ? "—" : item.value}</h2><small>{item.caption}</small></div></div>)}
+    </section>
 
-            <div className="stat-card">
-              <div className="stat-icon stat-orange">
-                <GraduationCap size={22} />
-              </div>
-              <div>
-                <span>Grammar Progress</span>
-                <h2>64%</h2>
-                <small>8 lessons completed</small>
-              </div>
-            </div>
+    <section className="learning-goal-card"><div className="goal-icon"><Target size={24} /></div><div className="goal-information"><div className="goal-heading"><div><h3>Today’s Learning</h3><p>{activityToday ? "Your learning activity is recorded for today." : "Start an activity to build your learning streak."}</p></div><strong>{activityToday} {activityToday === 1 ? "activity" : "activities"}</strong></div><div className="goal-progress"><div className="goal-progress-fill" style={{ width: activityToday ? "100%" : "0%" }} /></div><span className="goal-caption">Your dashboard updates when you complete lessons and class activities.</span></div></section>
 
-            <div className="stat-card">
-              <div className="stat-icon stat-teal">
-                <PenTool size={22} />
-              </div>
-              <div>
-                <span>Writing Tasks</span>
-                <h2>5</h2>
-                <small>2 pending submissions</small>
-              </div>
-            </div>
+    <section className="dashboard-section"><div className="section-heading"><div><h2>Continue Learning</h2><p>Assigned activities and learning resources from your grade.</p></div><button className="view-all-button" type="button" onClick={() => navigate("/student/activities")}>View Activities <ArrowRight size={16} /></button></div>
+      {loading ? <div className="dashboard-panel">Loading your learning items…</div> : learningCards.length ? <div className="learning-grid">{learningCards.map((item) => { const Icon = item.icon; return <article className="learning-card" key={item.id}><div className={`learning-card-icon ${item.color}`}><Icon size={23} /></div><span className={`activity-category ${item.color}`}>{item.category}</span><h3>{item.title}</h3><p>{item.description}</p><div className="activity-duration"><Clock size={14} />{item.duration}</div><div className="activity-progress-heading"><span>Progress</span><strong>{item.progress}%</strong></div><div className="activity-progress"><div className={`activity-progress-fill ${item.color}`} style={{ width: `${item.progress}%` }} /></div><button className="continue-button" type="button" onClick={item.action}><Play size={15} />{item.progress ? "Continue Learning" : "Open"}</button></article>; })}</div> : <div className="dashboard-panel dashboard-empty"><BookOpen size={20} /><span>No activities or learning materials are available yet. Join a class or check back later.</span></div>}
+    </section>
 
-            <div className="stat-card">
-              <div className="stat-icon stat-purple">
-                <Trophy size={22} />
-              </div>
-              <div>
-                <span>Achievements</span>
-                <h2>8</h2>
-                <small>Badges earned</small>
-              </div>
-            </div>
+    <section className="dashboard-bottom-grid"><div className="dashboard-panel"><div className="section-heading"><div><h2>Recommended for You</h2><p>Published resources for your grade.</p></div></div>{data.materials.slice(0, 3).map((material) => <button className="recommendation-item dashboard-click-row" type="button" key={material.id} onClick={() => navigate("/student/reading-library")}><span className="recommendation-icon"><BookOpen size={20} /></span><span className="recommendation-info"><strong>{material.title}</strong><span>{material.difficulty || "Reading material"}</span></span><ArrowRight size={18} /></button>)}{!loading && !data.materials.length && <div className="dashboard-empty">No recommended reading materials are published for your grade yet.</div>}</div>
+      <div className="dashboard-panel"><div className="section-heading"><div><h2>Upcoming Tasks</h2><p>Activities assigned to your classes.</p></div></div>{upcoming.map((activity) => { const due = dateValue(activity.dueDate); return <div className="upcoming-task" key={activity.id}><span className="task-status" /><div className="task-info"><strong>{activity.title}</strong><span>{activity.activityType || "Class activity"}</span></div><span className="task-deadline">{due ? due.toLocaleDateString() : "No due date"}</span></div>; })}{!loading && !upcoming.length && <div className="completed-task"><CheckCircle2 size={16} />No pending class tasks.</div>}</div></section>
 
-          </section>
-
-          {/* Learning Goal */}
-          <section className="learning-goal-card">
-            <div className="goal-icon">
-              <Target size={25} />
-            </div>
-
-            <div className="goal-information">
-              <div className="goal-heading">
-                <div>
-                  <h3>Daily Learning Goal</h3>
-                  <p>You're making great progress. Keep it up!</p>
-                </div>
-                <strong>30 / 45 min</strong>
-              </div>
-
-              <div className="goal-progress">
-                <div className="goal-progress-fill"></div>
-              </div>
-
-              <span className="goal-caption">
-                15 more minutes to reach your daily goal.
-              </span>
-            </div>
-          </section>
-
-          {/* Continue Learning */}
-          <section className="dashboard-section">
-            <div className="section-heading">
-              <div>
-                <h2>Continue Learning</h2>
-                <p>Pick up where you left off.</p>
-              </div>
-              <button className="view-all-button" type="button">
-                View All <ArrowRight size={16} />
-              </button>
-            </div>
-
-            <div className="learning-grid">
-              {activities.map((activity) => {
-                const Icon = activity.icon;
-
-                return (
-                  <article className="learning-card" key={activity.title}>
-                    <div className={`learning-card-icon ${activity.color}`}>
-                      <Icon size={24} />
-                    </div>
-
-                    <span className={`activity-category ${activity.color}`}>
-                      {activity.category}
-                    </span>
-
-                    <h3>{activity.title}</h3>
-                    <p>{activity.description}</p>
-
-                    <div className="activity-duration">
-                      <Clock size={14} />
-                      {activity.duration}
-                    </div>
-
-                    <div className="activity-progress-heading">
-                      <span>Progress</span>
-                      <strong>{activity.progress}%</strong>
-                    </div>
-
-                    <div className="activity-progress">
-                      <div
-                        className={`activity-progress-fill ${activity.color}`}
-                        style={{ width: `${activity.progress}%` }}
-                      ></div>
-                    </div>
-
-                    <button className="continue-button" type="button">
-                      <Play size={15} />
-                      {activity.progress > 0 ? "Continue Learning" : "Start Learning"}
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Bottom Dashboard */}
-          <section className="dashboard-bottom-grid">
-
-            <div className="dashboard-panel">
-              <div className="section-heading">
-                <div>
-                  <h2>Recommended for You</h2>
-                  <p>Activities to help improve your skills.</p>
-                </div>
-              </div>
-
-              <div className="recommendation-item">
-                <div className="recommendation-icon">
-                  <BookOpen size={20} />
-                </div>
-                <div className="recommendation-info">
-                  <strong>Reading Comprehension Practice</strong>
-                  <span>Based on your learning progress</span>
-                </div>
-                <ArrowRight size={18} />
-              </div>
-
-              <div className="recommendation-item">
-                <div className="recommendation-icon orange">
-                  <GraduationCap size={20} />
-                </div>
-                <div className="recommendation-info">
-                  <strong>Subject-Verb Agreement</strong>
-                  <span>Recommended grammar lesson</span>
-                </div>
-                <ArrowRight size={18} />
-              </div>
-            </div>
-
-            <div className="dashboard-panel">
-              <div className="section-heading">
-                <div>
-                  <h2>Upcoming Tasks</h2>
-                  <p>Keep track of your assignments.</p>
-                </div>
-              </div>
-
-              <div className="upcoming-task">
-                <div className="task-status"></div>
-                <div className="task-info">
-                  <strong>Reading Reflection</strong>
-                  <span>Writing Workshop</span>
-                </div>
-                <span className="task-deadline">Tomorrow</span>
-              </div>
-
-              <div className="upcoming-task">
-                <div className="task-status orange"></div>
-                <div className="task-info">
-                  <strong>Grammar Assessment</strong>
-                  <span>Grammar Lessons</span>
-                </div>
-                <span className="task-deadline">Dec 16</span>
-              </div>
-
-              <div className="completed-task">
-                <CheckCircle2 size={16} />
-                You're doing great. Stay consistent!
-              </div>
-            </div>
-
-          </section>
-
-          <footer className="dashboard-footer">
-            © 2026 ReadRight. READ. UNDERSTAND. WRITE. IMPROVE.
-          </footer>
-
-        </div>
-    </div>
-  );
+    <footer className="dashboard-footer">© {new Date().getFullYear()} ReadRight. READ. UNDERSTAND. WRITE. IMPROVE.</footer>
+  </div></div>;
 }
 
 export default StudentDashboard;

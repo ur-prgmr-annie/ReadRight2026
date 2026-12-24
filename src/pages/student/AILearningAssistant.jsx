@@ -19,11 +19,11 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import { apiFetch } from "../../apiClient";
 
 import "./StudentDashboard.css";
 import "./AILearningAssistant.css";
 
-const API_URL = "http://localhost:3000";
 const MAX_MESSAGE_LENGTH = 2500;
 const MAX_HISTORY_MESSAGES = 12;
 
@@ -316,8 +316,8 @@ function AILearningAssistant() {
         );
       }
 
-      const response = await fetch(
-        `${API_URL}/api/ai-assistant/chat`,
+      const response = await apiFetch(
+        "/api/ai-assistant/chat",
         {
           method: "POST",
           headers: {

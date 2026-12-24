@@ -6,6 +6,57 @@
   color: #263548;
 }
 
+.vocabulary-feedback {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.vocabulary-feedback.error,
+.vocabulary-modal-error {
+  border: 1px solid #f1c1bd;
+  background: #fff1f0;
+  color: #a3332b;
+}
+
+.vocabulary-feedback.success {
+  border: 1px solid #b9ded2;
+  background: #eaf4f2;
+  color: #28766c;
+}
+
+.vocabulary-feedback button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: #17365d;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.vocabulary-modal-error {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+.vocabulary-save-button:disabled,
+.vocabulary-cancel-button:disabled,
+.vocabulary-delete-button:disabled,
+.vocabulary-learn-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .vocabulary-heading {
   display: flex;
   align-items: center;

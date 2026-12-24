@@ -383,6 +383,362 @@ const verifyAuthenticatedUser = async (req, res, next) => {
 };
 
 // ========================================
+// TEACHER NOTIFICATIONS
+// ========================================
+
+app.get("/api/teacher/notifications", verifyTeacher, async (req, res) => {
+  try {
+    const snapshot = await db
+      .collection("notifications")
+      .where("teacherId", "==", req.teacher.uid)
+      .get();
+    const notifications = snapshot.docs
+      .filter((notificationDoc) => notificationDoc.data().recipientRole === "teacher")
+      .sort((a, b) =>
+        (b.data().createdAt?.toMillis?.() || 0) -
+        (a.data().createdAt?.toMillis?.() || 0)
+      )
+      .map((notificationDoc) => {
+        const notification = notificationDoc.data();
+        return {
+          id: notificationDoc.id,
+          ...notification,
+          createdAt: notification.createdAt?.toDate
+            ? notification.createdAt.toDate().toISOString()
+            : null,
+          readAt: notification.readAt?.toDate
+            ? notification.readAt.toDate().toISOString()
+            : null
+        };
+      });
+
+    return res.status(200).json({ success: true, notifications });
+  } catch (error) {
+    console.error("Teacher notification loading error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load teacher notifications." });
+  }
+});
+
+app.patch("/api/teacher/notifications/:notificationId/read", verifyTeacher, async (req, res) => {
+  try {
+    const notificationRef = db.collection("notifications").doc(req.params.notificationId);
+    const notificationSnapshot = await notificationRef.get();
+
+    if (
+      !notificationSnapshot.exists ||
+      notificationSnapshot.data().teacherId !== req.teacher.uid ||
+      notificationSnapshot.data().recipientRole !== "teacher"
+    ) {
+      return res.status(404).json({ success: false, message: "Notification not found." });
+    }
+
+    await notificationRef.update({ isRead: true, readAt: FieldValue.serverTimestamp() });
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("Teacher notification read error:", error);
+    return res.status(500).json({ success: false, message: "Unable to update the notification." });
+  }
+});
+
+app.post("/api/teacher/notifications/read-all", verifyTeacher, async (req, res) => {
+  try {
+    const snapshot = await db
+      .collection("notifications")
+      .where("teacherId", "==", req.teacher.uid)
+      .get();
+    const unreadNotifications = snapshot.docs.filter((notificationDoc) => {
+      const notification = notificationDoc.data();
+      return notification.recipientRole === "teacher" && notification.isRead !== true;
+    });
+
+    for (let index = 0; index < unreadNotifications.length; index += 450) {
+      const batch = db.batch();
+      unreadNotifications.slice(index, index + 450).forEach((notificationDoc) => {
+        batch.update(notificationDoc.ref, {
+          isRead: true,
+          readAt: FieldValue.serverTimestamp()
+        });
+      });
+      await batch.commit();
+    }
+
+    return res.status(200).json({ success: true, updatedCount: unreadNotifications.length });
+  } catch (error) {
+    console.error("Mark all teacher notifications read error:", error);
+    return res.status(500).json({ success: false, message: "Unable to mark notifications as read." });
+  }
+});
+
+app.delete("/api/teacher/notifications/:notificationId", verifyTeacher, async (req, res) => {
+  try {
+    const notificationRef = db.collection("notifications").doc(req.params.notificationId);
+    const notificationSnapshot = await notificationRef.get();
+
+    if (
+      !notificationSnapshot.exists ||
+      notificationSnapshot.data().teacherId !== req.teacher.uid ||
+      notificationSnapshot.data().recipientRole !== "teacher"
+    ) {
+      return res.status(404).json({ success: false, message: "Notification not found." });
+    }
+
+    await notificationRef.delete();
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("Teacher notification delete error:", error);
+    return res.status(500).json({ success: false, message: "Unable to delete the notification." });
+  }
+});
+
+app.post("/api/student/notifications/submission", verifyAuthenticatedUser, async (req, res) => {
+  try {
+    const { uid, role } = req.authenticatedUser || {};
+    const activityId = req.body?.activityId;
+
+    if (role !== "student") {
+      return res.status(403).json({ success: false, message: "Only students can report activity submissions." });
+    }
+    if (typeof activityId !== "string" || !activityId.trim()) {
+      return res.status(400).json({ success: false, message: "A valid activity ID is required." });
+    }
+
+    const activitySnapshot = await db.collection("activities").doc(activityId).get();
+    if (!activitySnapshot.exists) {
+      return res.status(404).json({ success: false, message: "Activity not found." });
+    }
+    const activity = activitySnapshot.data();
+    const classSnapshot = await db.collection("classes").doc(activity.classId).get();
+    const enrollmentSnapshot = await db
+      .collection("classEnrollments")
+      .doc(`${activity.classId}_${uid}`)
+      .get();
+    const submissionSnapshot = await db
+      .collection("activitySubmissions")
+      .doc(`${activityId}_${uid}`)
+      .get();
+
+    if (
+      !classSnapshot.exists ||
+      classSnapshot.data().teacherId !== activity.teacherId ||
+      !enrollmentSnapshot.exists ||
+      enrollmentSnapshot.data().status !== "active" ||
+      enrollmentSnapshot.data().teacherId !== activity.teacherId ||
+      !submissionSnapshot.exists ||
+      !["submitted", "graded"].includes(submissionSnapshot.data().status) ||
+      submissionSnapshot.data().studentId !== uid ||
+      submissionSnapshot.data().teacherId !== activity.teacherId ||
+      submissionSnapshot.data().classId !== activity.classId
+    ) {
+      return res.status(403).json({ success: false, message: "The submitted activity could not be verified." });
+    }
+
+    const studentSnapshot = await db.collection("users").doc(uid).get();
+    const student = studentSnapshot.data() || {};
+    const studentName = `${student.firstName || "Student"} ${student.lastName || ""}`.trim();
+    const notificationRef = db.collection("notifications").doc();
+    await notificationRef.set({
+      recipientRole: "teacher",
+      studentId: uid,
+      teacherId: activity.teacherId,
+      classId: activity.classId,
+      title: "New Activity Submission",
+      message: `${studentName} submitted “${activity.title || "a class activity"}”.`,
+      type: "submission",
+      isRead: false,
+      createdAt: FieldValue.serverTimestamp(),
+      readAt: null,
+      link: "/teacher/submissions"
+    });
+
+    return res.status(201).json({ success: true, notificationId: notificationRef.id });
+  } catch (error) {
+    console.error("Create teacher submission notification error:", error);
+    return res.status(500).json({ success: false, message: "Unable to notify the teacher about this submission." });
+  }
+});
+
+// ========================================
+// STUDENT ACHIEVEMENT LEADERBOARD
+// RANKS ACTIVE STUDENTS IN THE SAME GRADE AND SCHOOL YEAR
+// ========================================
+
+const getStudentLearningPoints = async (studentId) => {
+  const [attemptsSnapshot, lessonsSnapshot, submissionsSnapshot] =
+    await Promise.all([
+      db.collection("grammarPracticeAttempts")
+        .where("studentId", "==", studentId)
+        .get(),
+      db.collection("grammarProgress")
+        .where("studentId", "==", studentId)
+        .get(),
+      db.collection("activitySubmissions")
+        .where("studentId", "==", studentId)
+        .get(),
+    ]);
+
+  let points = 0;
+
+  attemptsSnapshot.docs.forEach((attemptDoc) => {
+    const attempt = attemptDoc.data();
+    if (attempt.status !== "completed") return;
+    points += 10 + Math.round((Number(attempt.score) || 0) / 10);
+  });
+
+  lessonsSnapshot.docs.forEach((lessonDoc) => {
+    if (lessonDoc.data().status === "completed") points += 10;
+  });
+
+  const completedSubmissions = submissionsSnapshot.docs
+    .map((submissionDoc) => submissionDoc.data())
+    .filter((submission) => ["submitted", "graded"].includes(submission.status));
+
+  points += completedSubmissions.length * 5;
+
+  return points;
+};
+
+app.get(
+  "/api/student/achievements/leaderboard",
+  verifyAuthenticatedUser,
+  async (req, res) => {
+    try {
+      const { uid, role } = req.authenticatedUser || {};
+      if (role !== "student") {
+        return res.status(403).json({
+          success: false,
+          message: "Only students can view the student leaderboard."
+        });
+      }
+
+      const enrollmentSnapshot = await db
+        .collection("classEnrollments")
+        .where("studentId", "==", uid)
+        .get();
+      const activeEnrollments = enrollmentSnapshot.docs
+        .map((enrollmentDoc) => enrollmentDoc.data())
+        .filter((enrollment) => enrollment.status === "active" && enrollment.classId)
+        .sort((a, b) => (b.enrolledAt?.toMillis?.() || 0) - (a.enrolledAt?.toMillis?.() || 0));
+
+      const enrolledClassSnapshots = await Promise.all(
+        activeEnrollments.map((enrollment) =>
+          db.collection("classes").doc(enrollment.classId).get()
+        )
+      );
+      const currentClass = enrolledClassSnapshots
+        .map((classSnapshot, index) => ({
+          snapshot: classSnapshot,
+          enrollment: activeEnrollments[index]
+        }))
+        .find(({ snapshot, enrollment }) =>
+          snapshot.exists &&
+          snapshot.data().status === "active" &&
+          snapshot.data().teacherId === enrollment.teacherId
+        )?.snapshot.data();
+
+      if (!currentClass?.gradeLevel || !currentClass?.schoolYear) {
+        return res.status(200).json({
+          success: true,
+          cohort: null,
+          leaderboard: [],
+          currentStudentRank: null,
+          participantCount: 0
+        });
+      }
+
+      const gradeClassesSnapshot = await db
+        .collection("classes")
+        .where("gradeLevel", "==", currentClass.gradeLevel)
+        .get();
+      const cohortClasses = gradeClassesSnapshot.docs
+        .filter((classDoc) => {
+          const classData = classDoc.data();
+          return classData.status === "active" &&
+            classData.schoolYear === currentClass.schoolYear;
+        })
+        .map((classDoc) => classDoc.id);
+
+      const cohortEnrollmentSnapshots = await Promise.all(
+        cohortClasses.map((classId) =>
+          db.collection("classEnrollments")
+            .where("classId", "==", classId)
+            .get()
+        )
+      );
+      const studentIds = new Set([uid]);
+      cohortEnrollmentSnapshots.forEach((snapshot) => {
+        snapshot.docs.forEach((enrollmentDoc) => {
+          const enrollment = enrollmentDoc.data();
+          if (enrollment.status === "active" && enrollment.studentId) {
+            studentIds.add(enrollment.studentId);
+          }
+        });
+      });
+
+      const studentRefs = [...studentIds].map((studentId) =>
+        db.collection("users").doc(studentId)
+      );
+      const studentRefBatches = [];
+      for (let index = 0; index < studentRefs.length; index += 100) {
+        studentRefBatches.push(studentRefs.slice(index, index + 100));
+      }
+      const studentSnapshotBatches = await Promise.all(
+        studentRefBatches.map((studentRefBatch) => db.getAll(...studentRefBatch))
+      );
+      const studentSnapshots = studentSnapshotBatches.flat();
+      const cohortStudents = studentSnapshots
+        .filter((studentSnapshot) =>
+          studentSnapshot.exists &&
+          studentSnapshot.data().role === "student" &&
+          studentSnapshot.data().status === "active"
+        );
+
+      const leaderboardRows = await Promise.all(
+        cohortStudents.map(async (studentSnapshot) => {
+          const student = studentSnapshot.data();
+          return {
+            studentId: studentSnapshot.id,
+            name: `${student.firstName || "Student"}${student.lastName ? ` ${student.lastName.charAt(0).toUpperCase()}.` : ""}`,
+            points: await getStudentLearningPoints(studentSnapshot.id),
+            isCurrentStudent: studentSnapshot.id === uid
+          };
+        })
+      );
+
+      leaderboardRows.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+      let previousPoints = null;
+      let currentRank = 0;
+      const rankedRows = leaderboardRows.map((row, index) => {
+        if (row.points !== previousPoints) currentRank = index + 1;
+        previousPoints = row.points;
+        return { rank: currentRank, name: row.name, points: row.points, isCurrentStudent: row.isCurrentStudent };
+      });
+      const currentStudentRank = rankedRows.find((row) => row.isCurrentStudent) || null;
+      const topRows = rankedRows.slice(0, 20);
+      if (currentStudentRank && !topRows.some((row) => row.isCurrentStudent)) {
+        topRows.push(currentStudentRank);
+      }
+
+      return res.status(200).json({
+        success: true,
+        cohort: {
+          gradeLevel: currentClass.gradeLevel,
+          schoolYear: currentClass.schoolYear
+        },
+        leaderboard: topRows,
+        currentStudentRank,
+        participantCount: rankedRows.length
+      });
+    } catch (error) {
+      console.error("Student achievement leaderboard error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Unable to calculate the student leaderboard."
+      });
+    }
+  }
+);
+
+// ========================================
 // AI WRITING ASSISTANT
 // ========================================
 
@@ -1164,6 +1520,8 @@ app.get(
             email: student.email || "",
             gradeLevel: student.gradeLevel || "",
             section: student.section || "",
+            classGradeLevel: classData.gradeLevel || "",
+            classSection: classData.section || "",
             studentStatus: student.status || "unknown",
             enrollmentMethod:
               enrollment.enrollmentMethod || "unknown",
