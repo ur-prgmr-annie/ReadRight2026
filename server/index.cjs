@@ -72,8 +72,23 @@ if (openai) {
 // MIDDLEWARE
 // ========================================
 
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://readright-48e85.web.app",
+  "https://readright-48e85.firebaseapp.com"
+];
+
 app.use(cors({
-  origin: "http://localhost:5173"
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS blocked for origin: ${origin}`));
+    }
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204
 }));
 
 app.use(express.json({ limit: "40kb" }));
