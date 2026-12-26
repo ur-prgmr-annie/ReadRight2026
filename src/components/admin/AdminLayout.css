@@ -50,7 +50,7 @@
     z-index: 1100;
   }
 
-  .admin-sidebar.open {
+  .admin-layout.mobile-sidebar-open .admin-sidebar {
     transform: translateX(0);
   }
 

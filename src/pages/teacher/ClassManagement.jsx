@@ -10,6 +10,7 @@ import {
   assignStudentToClass,
   getClassRoster,
   updateClassDetails,
+  removeStudentFromClass,
 } from "../../firebase/classService";
 
 import { searchStudents } from "../../firebase/studentDirectoryService";
@@ -60,6 +61,8 @@ function ClassManagement() {
   const [roster, setRoster] = useState([]);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [rosterError, setRosterError] = useState("");
+  const [removingStudentId, setRemovingStudentId] = useState("");
+  const [rosterActionMessage, setRosterActionMessage] = useState("");
 
   // =====================================
   // LOAD TEACHER CLASSES
@@ -480,6 +483,36 @@ function ClassManagement() {
       );
     } finally {
       setEnrollingStudentId("");
+    }
+  };
+
+  const handleRemoveStudent = async (student) => {
+    if (!selectedClass || removingStudentId) return;
+    if (!window.confirm(`Remove ${student.fullName} from ${selectedClass.className}?`)) return;
+
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setRosterActionMessage("Your session has expired. Please log in again.");
+      return;
+    }
+
+    try {
+      setRemovingStudentId(student.studentId);
+      setRosterActionMessage("");
+      await removeStudentFromClass(currentUser.uid, selectedClass.id, student.enrollmentId);
+      setRoster((previous) => previous.filter(
+        (item) => item.enrollmentId !== student.enrollmentId
+      ));
+      setRosterActionMessage(`${student.fullName} was removed from this class.`);
+      const updatedClasses = await loadClasses(true);
+      const updatedSelectedClass = updatedClasses?.find(
+        (item) => item.id === selectedClass.id
+      );
+      if (updatedSelectedClass) setSelectedClass(updatedSelectedClass);
+    } catch (err) {
+      setRosterActionMessage(err.message || "Unable to remove this student.");
+    } finally {
+      setRemovingStudentId("");
     }
   };
 
@@ -1115,6 +1148,12 @@ function ClassManagement() {
                 </span>
               </div>
 
+              {rosterActionMessage && (
+                <p className="roster-action-message" role="status">
+                  {rosterActionMessage}
+                </p>
+              )}
+
               {loadingRoster ? (
                 <div className="class-roster-empty">
                   Loading enrolled students...
@@ -1149,6 +1188,7 @@ function ClassManagement() {
                         <th>CLASS GRADE & SECTION</th>
                         <th>ENROLLMENT METHOD</th>
                         <th>DATE ENROLLED</th>
+                        <th>ACTION</th>
                       </tr>
                     </thead>
 
@@ -1214,6 +1254,17 @@ function ClassManagement() {
                               : "—"}
                           </td>
 
+                          <td>
+                            <button
+                              type="button"
+                              className="roster-remove-btn"
+                              onClick={() => handleRemoveStudent(student)}
+                              disabled={Boolean(removingStudentId)}
+                              title={`Remove ${student.fullName} from this class`}
+                            >
+                              {removingStudentId === student.studentId ? "Removing..." : "Remove"}
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>

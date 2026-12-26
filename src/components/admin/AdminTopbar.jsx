@@ -1,22 +1,14 @@
-import React from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
   Bell,
   Menu,
   ChevronDown,
-  UserRound,
-  Settings,
-  LogOut,
 } from "lucide-react";
 import "./AdminTopbar.css";
 
-function AdminTopbar() {
+function AdminTopbar({ onMenuToggle }) {
   const navigate = useNavigate();
-
-  const handleSignOut = () => {
-    alert("Sign out functionality will be connected later.");
-  };
 
   return (
     <header className="admin-topbar">
@@ -24,10 +16,8 @@ function AdminTopbar() {
         <button
           className="admin-mobile-menu"
           type="button"
-          aria-label="Open sidebar"
-          onClick={() => {
-            document.querySelector(".admin-sidebar")?.classList.toggle("open");
-          }}
+          aria-label="Open navigation menu"
+          onClick={onMenuToggle}
         >
           <Menu size={21} />
         </button>

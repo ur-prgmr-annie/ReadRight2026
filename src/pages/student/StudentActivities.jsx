@@ -6,7 +6,8 @@ import { apiFetch } from "../../apiClient";
 import {
   getStudentActivities,
   getStudentSubmissions,
-  submitStudentActivity
+  submitStudentActivity,
+  uploadStudentActivityFile
 } from "../../firebase/activityService";
 
 import "./StudentActivities.css";
@@ -26,6 +27,7 @@ function StudentActivities() {
   const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState("");
   const [attachmentLoading, setAttachmentLoading] = useState(false);
   const [answerText, setAnswerText] = useState("");
+  const [submissionFile, setSubmissionFile] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -273,6 +275,7 @@ function StudentActivities() {
     const submission = getSubmission(activity.id);
 
     setAnswerText(submission?.answerText || "");
+    setSubmissionFile(null);
   };
 
   const handleViewAttachment = async () => {
@@ -324,8 +327,8 @@ function StudentActivities() {
       return;
     }
 
-    if (!answerText.trim()) {
-      setError("Please enter your answer before submitting.");
+    if (!answerText.trim() && !submissionFile && !getSubmission(selectedActivity.id)?.fileUrl) {
+      setError("Write an answer or attach a file before submitting.");
       return;
     }
 
@@ -341,16 +344,28 @@ function StudentActivities() {
     setSuccess("");
 
     try {
+      const uploadedFile = submissionFile
+        ? await uploadStudentActivityFile(submissionFile)
+        : getSubmission(selectedActivity.id)?.fileUrl
+          ? {
+              fileUrl: getSubmission(selectedActivity.id).fileUrl,
+              fileName: getSubmission(selectedActivity.id).fileName,
+              fileType: getSubmission(selectedActivity.id).fileType,
+              fileSize: getSubmission(selectedActivity.id).fileSize
+            }
+          : null;
       await submitStudentActivity(
         currentUser.uid,
         selectedActivity,
-        answerText
+        answerText,
+        uploadedFile
       );
 
       await loadStudentData();
 
       setSuccess("Your activity has been submitted successfully.");
       setAnswerText("");
+      setSubmissionFile(null);
     } catch (err) {
       console.error("Error submitting activity:", err);
       setError(err.message || "Unable to submit your activity.");
@@ -803,8 +818,12 @@ function StudentActivities() {
 
                 {getSubmission(selectedActivity.id)?.status === "graded" ? (
                   <div className="student-activity-submitted-answer">
-                    {getSubmission(selectedActivity.id).answerText ||
-                      "No text answer available."}
+                    <p>{getSubmission(selectedActivity.id).answerText || "No text answer available."}</p>
+                    {getSubmission(selectedActivity.id).fileUrl && (
+                      <a href={getSubmission(selectedActivity.id).fileUrl} target="_blank" rel="noreferrer">
+                        {getSubmission(selectedActivity.id).fileName || "Open submitted file"}
+                      </a>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -826,6 +845,27 @@ function StudentActivities() {
                         disabled={submitting}
                       />
 
+                      <label className="student-activity-file-upload">
+                        <span>Attach your work (PDF, DOC, DOCX, JPG, or PNG; up to 15 MB)</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png"
+                          onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)}
+                          disabled={submitting}
+                        />
+                      </label>
+                      {submissionFile && (
+                        <div className="student-activity-selected-file">
+                          <span>{submissionFile.name}</span>
+                          <button type="button" onClick={() => setSubmissionFile(null)} disabled={submitting}>Remove</button>
+                        </div>
+                      )}
+                      {!submissionFile && getSubmission(selectedActivity.id)?.fileUrl && (
+                        <p className="student-activity-existing-file">
+                          Attached: <a href={getSubmission(selectedActivity.id).fileUrl} target="_blank" rel="noreferrer">{getSubmission(selectedActivity.id).fileName || "Submitted file"}</a>
+                        </p>
+                      )}
+
                       <div className="student-activity-submit-footer">
 
                         <span>
@@ -836,10 +876,10 @@ function StudentActivities() {
 
                         <button
                           type="submit"
-                          disabled={submitting || !answerText.trim()}
+                          disabled={submitting || (!answerText.trim() && !submissionFile && !getSubmission(selectedActivity.id)?.fileUrl)}
                         >
                           {submitting
-                            ? "Submitting..."
+                            ? submissionFile ? "Uploading and submitting..." : "Submitting..."
                             : getSubmission(selectedActivity.id)?.status ===
                               "submitted"
                             ? "Update Submission"

@@ -779,6 +779,31 @@
   white-space: nowrap;
 }
 
+.achievement-leaderboard-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #929eac;
+  font-size: 9px;
+}
+
+.achievement-leaderboard-controls select {
+  max-width: 130px;
+  padding: 6px 7px;
+  border: 1px solid #e0e6ed;
+  border-radius: 6px;
+  background: #fff;
+  color: #40536a;
+  font: inherit;
+  font-size: 10px;
+}
+
+.achievement-leaderboard-controls > span {
+  white-space: nowrap;
+}
+
 .achievement-rank-summary {
   display: grid;
   grid-template-columns: 1fr 1fr;

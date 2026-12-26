@@ -4,9 +4,9 @@ import {
   Bell,
   Search,
   Menu,
+  X,
   ChevronDown,
   CheckCheck,
-  X
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -21,7 +21,7 @@ import {
 
 import "./StudentTopbar.css";
 
-function StudentTopbar() {
+function StudentTopbar({ menuOpen = false, onMenuToggle = () => {} }) {
   const { currentUser, userProfile } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -124,16 +124,6 @@ function StudentTopbar() {
   }, []);
 
   // =====================================
-  // MOBILE SIDEBAR
-  // =====================================
-
-  const toggleMobileSidebar = () => {
-    document.querySelectorAll(".student-layout").forEach((layout) => {
-      layout.classList.toggle("mobile-sidebar-open");
-    });
-  };
-
-  // =====================================
   // STUDENT PROFILE
   // =====================================
 
@@ -227,10 +217,11 @@ function StudentTopbar() {
       <button
         className="mobile-menu-button"
         type="button"
-        aria-label="Toggle navigation menu"
-        onClick={toggleMobileSidebar}
+        aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+        aria-expanded={menuOpen}
+        onClick={onMenuToggle}
       >
-        <Menu size={22} />
+        {menuOpen ? <X size={22} /> : <Menu size={22} />}
       </button>
 
       <div className="topbar-search">
@@ -356,7 +347,12 @@ function StudentTopbar() {
 
         <div className="topbar-divider"></div>
 
-        <button className="student-profile" type="button">
+        <button
+          className="student-profile"
+          type="button"
+          aria-label="Open student profile"
+          onClick={() => navigate("/student/profile")}
+        >
           {userProfile?.profilePicture ? (
             <img
               src={userProfile.profilePicture}

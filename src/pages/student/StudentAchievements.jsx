@@ -134,6 +134,7 @@ const buildAchievements = (stats) => {
 function StudentAchievements() {
   const { currentUser } = useAuth();
   const [filter, setFilter] = useState("All");
+  const [rankBy, setRankBy] = useState("points");
   const [selectedAchievement, setSelectedAchievement] = useState(null);
   const [stats, setStats] = useState(null);
   const [leaderboardData, setLeaderboardData] = useState(null);
@@ -193,6 +194,23 @@ function StudentAchievements() {
   const latestAchievement = earnedAchievements
     .filter((item) => item.earnedAt)
     .sort((a, b) => b.earnedAt - a.earnedAt)[0];
+  const activeLeaderboard = leaderboardData?.leaderboards?.[rankBy] || (
+    rankBy === "points" && leaderboardData
+      ? {
+          leaderboard: leaderboardData.leaderboard || [],
+          currentStudentRank: leaderboardData.currentStudentRank,
+          participantCount: leaderboardData.participantCount || 0
+        }
+      : null
+  );
+  const rankLabel = {
+    points: "Learning points",
+    activities: "Activities submitted",
+    overall: "Overall score",
+    grammar: "Grammar score",
+    reading: "Reading score",
+    writing: "Writing score"
+  }[rankBy];
 
   if (loading) {
     return (
@@ -285,28 +303,62 @@ function StudentAchievements() {
                     : "Students in your active grade and school year"}
                 </p>
               </div>
-              <span>{leaderboardData?.participantCount || 0} students</span>
+              <div className="achievement-leaderboard-controls">
+                <label htmlFor="achievement-rank-by">Rank by</label>
+                <select
+                  id="achievement-rank-by"
+                  value={rankBy}
+                  onChange={(event) => setRankBy(event.target.value)}
+                >
+                  <option value="points">Learning points</option>
+                  <option value="activities">Activities submitted</option>
+                  <option value="overall">Overall score</option>
+                  <option value="grammar">Grammar</option>
+                  <option value="reading">Reading</option>
+                  <option value="writing">Writing</option>
+                </select>
+                <span>{activeLeaderboard?.participantCount || 0} students</span>
+              </div>
             </div>
 
             {leaderboardError ? (
               <div className="achievement-inline-error">{leaderboardError}</div>
-            ) : leaderboardData?.leaderboard?.length ? (
+            ) : activeLeaderboard?.leaderboard?.length ? (
               <>
                 <div className="achievement-rank-summary">
-                  <div><span>Your rank</span><strong>#{leaderboardData.currentStudentRank?.rank || "—"}</strong></div>
-                  <div><span>Learning points</span><strong>{leaderboardData.currentStudentRank?.points || 0}</strong></div>
+                  <div><span>Your rank</span><strong>#{activeLeaderboard.currentStudentRank?.rank || "—"}</strong></div>
+                  <div>
+                    <span>{rankLabel}</span>
+                    <strong>
+                      {activeLeaderboard.currentStudentRank
+                        ? `${activeLeaderboard.currentStudentRank.value ?? activeLeaderboard.currentStudentRank.points}${rankBy === "points" ? " pts" : rankBy === "activities" ? " activities" : "%"}`
+                        : "Not ranked"}
+                    </strong>
+                  </div>
                 </div>
                 <ol className="achievement-leaderboard-list">
-                  {leaderboardData.leaderboard.map((student, index) => (
+                  {activeLeaderboard.leaderboard.map((student, index) => (
                     <li className={student.isCurrentStudent ? "current-student" : ""} key={`${student.rank}-${student.name}-${index}`}>
                       <span className="achievement-rank-number">{student.rank <= 3 ? <Medal size={17} /> : `#${student.rank}`}</span>
                       <span className="achievement-leaderboard-name">{student.name}{student.isCurrentStudent ? " (You)" : ""}</span>
-                      <strong>{student.points} pts</strong>
+                      <strong>{student.value ?? student.points}{rankBy === "points" ? " pts" : rankBy === "activities" ? " activities" : "%"}</strong>
                     </li>
                   ))}
                 </ol>
-                <p className="achievement-points-note">Points come from completed grammar practice, lessons, and class activities.</p>
+                <p className="achievement-points-note">
+                  {rankBy === "points"
+                    ? "Points come from completed grammar practice, lessons, and class activities."
+                    : rankBy === "activities"
+                      ? "Submitted and graded class activities are included."
+                      : "Score rankings use each student's average graded work in the selected category. Students without a score are not ranked."}
+                </p>
               </>
+            ) : leaderboardData?.cohort ? (
+              <div className="achievement-empty compact">
+                <Star size={25} />
+                <strong>No scores in this category yet</strong>
+                <span>Complete scored work in this category to appear in its ranking.</span>
+              </div>
             ) : (
               <div className="achievement-empty compact">
                 <Users size={25} />

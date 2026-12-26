@@ -970,12 +970,14 @@
     transform: translateX(0);
   }
 
-  .student-layout.mobile-sidebar-open::after {
-    content: "";
+  .student-mobile-backdrop {
     position: fixed;
     inset: 0;
+    display: block;
+    border: 0;
     background: rgba(13, 29, 48, 0.38);
     z-index: 950;
+    cursor: pointer;
   }
 
   .student-main {

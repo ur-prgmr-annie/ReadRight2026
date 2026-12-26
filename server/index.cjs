@@ -562,7 +562,7 @@ app.post("/api/student/notifications/submission", verifyAuthenticatedUser, async
 // RANKS ACTIVE STUDENTS IN THE SAME GRADE AND SCHOOL YEAR
 // ========================================
 
-const getStudentLearningPoints = async (studentId) => {
+const getStudentLearningMetrics = async (studentId) => {
   const [attemptsSnapshot, lessonsSnapshot, submissionsSnapshot] =
     await Promise.all([
       db.collection("grammarPracticeAttempts")
@@ -577,11 +577,14 @@ const getStudentLearningPoints = async (studentId) => {
     ]);
 
   let points = 0;
+  const scores = { Grammar: [], Reading: [], Writing: [] };
 
   attemptsSnapshot.docs.forEach((attemptDoc) => {
     const attempt = attemptDoc.data();
     if (attempt.status !== "completed") return;
     points += 10 + Math.round((Number(attempt.score) || 0) / 10);
+    const score = Number(attempt.score);
+    if (Number.isFinite(score) && score >= 0 && score <= 100) scores.Grammar.push(score);
   });
 
   lessonsSnapshot.docs.forEach((lessonDoc) => {
@@ -594,7 +597,49 @@ const getStudentLearningPoints = async (studentId) => {
 
   points += completedSubmissions.length * 5;
 
-  return points;
+  const gradedSubmissions = completedSubmissions.filter((submission) =>
+    submission.status === "graded" &&
+    submission.activityId &&
+    Number.isFinite(Number(submission.score))
+  );
+  const activitySnapshots = await Promise.all(
+    gradedSubmissions.map((submission) =>
+      db.collection("activities").doc(submission.activityId).get()
+    )
+  );
+  gradedSubmissions.forEach((submission, index) => {
+    const activity = activitySnapshots[index]?.exists
+      ? activitySnapshots[index].data()
+      : null;
+    const total = Number(activity?.totalPoints);
+    const score = Number(submission.score);
+    if (!activity || !Number.isFinite(total) || total <= 0 || !Number.isFinite(score)) return;
+    const percent = Math.max(0, Math.min(100, Math.round((score / total) * 100)));
+    const category = activity.activityType === "grammar"
+      ? "Grammar"
+      : ["reading", "summarization"].includes(activity.activityType)
+        ? "Reading"
+        : activity.activityType === "writing"
+          ? "Writing"
+          : null;
+    if (category) scores[category].push(percent);
+  });
+
+  const average = (values) => values.length
+    ? Math.round(values.reduce((sum, score) => sum + score, 0) / values.length)
+    : null;
+  const categories = Object.fromEntries(
+    Object.entries(scores).map(([category, values]) => [category.toLowerCase(), average(values)])
+  );
+  const allScores = Object.values(scores).flat();
+  return {
+    points,
+    activityCount: completedSubmissions.length,
+    scores: {
+      overall: average(allScores),
+      ...categories
+    }
+  };
 };
 
 app.get(
@@ -695,28 +740,57 @@ app.get(
       const leaderboardRows = await Promise.all(
         cohortStudents.map(async (studentSnapshot) => {
           const student = studentSnapshot.data();
+          const metrics = await getStudentLearningMetrics(studentSnapshot.id);
           return {
             studentId: studentSnapshot.id,
             name: `${student.firstName || "Student"}${student.lastName ? ` ${student.lastName.charAt(0).toUpperCase()}.` : ""}`,
-            points: await getStudentLearningPoints(studentSnapshot.id),
+            ...metrics,
             isCurrentStudent: studentSnapshot.id === uid
           };
         })
       );
 
-      leaderboardRows.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-      let previousPoints = null;
-      let currentRank = 0;
-      const rankedRows = leaderboardRows.map((row, index) => {
-        if (row.points !== previousPoints) currentRank = index + 1;
-        previousPoints = row.points;
-        return { rank: currentRank, name: row.name, points: row.points, isCurrentStudent: row.isCurrentStudent };
-      });
-      const currentStudentRank = rankedRows.find((row) => row.isCurrentStudent) || null;
-      const topRows = rankedRows.slice(0, 20);
-      if (currentStudentRank && !topRows.some((row) => row.isCurrentStudent)) {
-        topRows.push(currentStudentRank);
-      }
+      const makeRanking = (metric, category = null) => {
+        const eligibleRows = leaderboardRows
+          .map((row) => ({
+            ...row,
+            value: category ? row.scores[category] : row[metric]
+          }))
+          .filter((row) => Number.isFinite(row.value))
+          .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+        let previousValue = null;
+        let currentRank = 0;
+        const rankedRows = eligibleRows.map((row, index) => {
+          if (row.value !== previousValue) currentRank = index + 1;
+          previousValue = row.value;
+          return {
+            rank: currentRank,
+            name: row.name,
+            value: row.value,
+            points: row.value,
+            isCurrentStudent: row.isCurrentStudent
+          };
+        });
+        const currentStudentRank = rankedRows.find((row) => row.isCurrentStudent) || null;
+        const topRows = rankedRows.slice(0, 20);
+        if (currentStudentRank && !topRows.some((row) => row.isCurrentStudent)) {
+          topRows.push(currentStudentRank);
+        }
+        return {
+          leaderboard: topRows,
+          currentStudentRank,
+          participantCount: rankedRows.length
+        };
+      };
+      const leaderboards = {
+        points: makeRanking("points"),
+        activities: makeRanking("activityCount"),
+        overall: makeRanking("scores", "overall"),
+        grammar: makeRanking("scores", "grammar"),
+        reading: makeRanking("scores", "reading"),
+        writing: makeRanking("scores", "writing")
+      };
+      const pointsLeaderboard = leaderboards.points;
 
       return res.status(200).json({
         success: true,
@@ -724,9 +798,10 @@ app.get(
           gradeLevel: currentClass.gradeLevel,
           schoolYear: currentClass.schoolYear
         },
-        leaderboard: topRows,
-        currentStudentRank,
-        participantCount: rankedRows.length
+        leaderboard: pointsLeaderboard.leaderboard,
+        currentStudentRank: pointsLeaderboard.currentStudentRank,
+        participantCount: pointsLeaderboard.participantCount,
+        leaderboards
       });
     } catch (error) {
       console.error("Student achievement leaderboard error:", error);
@@ -1557,10 +1632,105 @@ app.get(
   }
 );
 
+app.delete(
+  "/api/teacher/classes/:classId/enrollments/:enrollmentId",
+  verifyTeacher,
+  async (req, res) => {
+    try {
+      const teacherId = req.teacher.uid;
+      const { classId, enrollmentId } = req.params;
+      if (!classId || classId.length > 150 || !enrollmentId || enrollmentId.length > 300) {
+        return res.status(400).json({ success: false, message: "A valid class and enrollment are required." });
+      }
+
+      const classRef = db.collection("classes").doc(classId);
+      const enrollmentRef = db.collection("classEnrollments").doc(enrollmentId);
+      const [classSnapshot, enrollmentSnapshot] = await Promise.all([
+        classRef.get(),
+        enrollmentRef.get()
+      ]);
+
+      if (!classSnapshot.exists || classSnapshot.data().teacherId !== teacherId) {
+        return res.status(403).json({ success: false, message: "You do not have access to this class." });
+      }
+      if (!enrollmentSnapshot.exists) {
+        return res.status(404).json({ success: false, message: "Enrollment not found." });
+      }
+      const enrollment = enrollmentSnapshot.data();
+      if (enrollment.classId !== classId || enrollment.teacherId !== teacherId) {
+        return res.status(403).json({ success: false, message: "You cannot remove this enrollment." });
+      }
+
+      await enrollmentRef.update({
+        status: "removed",
+        removedAt: FieldValue.serverTimestamp(),
+        removedBy: teacherId
+      });
+      return res.status(200).json({ success: true, message: "Student removed from the class." });
+    } catch (error) {
+      console.error("Remove class enrollment error:", error);
+      return res.status(500).json({ success: false, message: "Unable to remove the student from this class." });
+    }
+  }
+);
+
 // ========================================
 // TEACHER READING MATERIAL FILE UPLOAD
 // CLOUDINARY
 // ========================================
+
+app.post(
+  "/api/student/activity-submissions/upload",
+  verifyAuthenticatedUser,
+  (req, res, next) => {
+    if (req.authenticatedUser?.role !== "student") {
+      return res.status(403).json({
+        success: false,
+        message: "Only students can upload activity work."
+      });
+    }
+    next();
+  },
+  uploadMaterialFile,
+  async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a file to upload."
+        });
+      }
+      const file = req.file;
+      const extension = path.extname(file.originalname).toLowerCase();
+      const safeFileName = path.basename(file.originalname, extension)
+        .replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 80);
+      const uploadResult = await new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream({
+          folder: "readright/student-activity-submissions",
+          resource_type: "auto",
+          public_id: `${req.authenticatedUser.uid}-${randomUUID()}-${safeFileName}${extension}`,
+          overwrite: false,
+          filename_override: file.originalname
+        }, (error, result) => error ? reject(error) : resolve(result));
+        Readable.from(file.buffer).pipe(uploadStream);
+      });
+      return res.status(201).json({
+        success: true,
+        file: {
+          fileUrl: uploadResult.secure_url,
+          filePublicId: uploadResult.public_id,
+          fileName: file.originalname,
+          fileType: file.mimetype,
+          fileSize: uploadResult.bytes,
+          resourceType: uploadResult.resource_type
+        }
+      });
+    } catch (error) {
+      console.error("Student activity file upload error:", error);
+      return res.status(500).json({ success: false, message: "Unable to upload your file. Please try again." });
+    }
+  }
+);
 
 app.post(
   "/api/teacher/materials/upload",

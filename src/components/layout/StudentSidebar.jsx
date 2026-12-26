@@ -33,7 +33,7 @@ const menuItems = [
   { name: "Notifications", icon: Bell, path: "/student/notifications" }
 ];
 
-function StudentSidebar() {
+function StudentSidebar({ onNavigate = () => {} }) {
   return (
     <aside className="student-sidebar">
       <div className="sidebar-brand">
@@ -58,6 +58,7 @@ function StudentSidebar() {
               key={item.name}
               to={item.path}
               end
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `sidebar-link ${isActive ? "active" : ""}`
               }
@@ -75,6 +76,7 @@ function StudentSidebar() {
         <NavLink
           to="/student/settings"
           end
+          onClick={onNavigate}
           className={({ isActive }) =>
             `sidebar-link ${isActive ? "active" : ""}`
           }
@@ -86,6 +88,7 @@ function StudentSidebar() {
         <NavLink
           to="/student/profile"
           end
+          onClick={onNavigate}
           className={({ isActive }) =>
             `sidebar-link ${isActive ? "active" : ""}`
           }

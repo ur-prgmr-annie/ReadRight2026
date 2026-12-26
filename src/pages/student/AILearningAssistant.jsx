@@ -12,6 +12,8 @@ import {
   Sparkles,
   User,
   Trash2,
+  Archive,
+  Pin,
   Copy,
   ThumbsUp,
   PanelLeftClose,
@@ -51,6 +53,8 @@ const makeChat = () => ({
   title: "New conversation",
   messages: makeInitialMessages(),
   updatedAt: Date.now(),
+  pinned: false,
+  archived: false,
 });
 
 const normalizeMessage = (message) => {
@@ -108,6 +112,8 @@ const normalizeChat = (chat) => {
       typeof chat.updatedAt === "number"
         ? chat.updatedAt
         : Date.now(),
+    pinned: chat.pinned === true,
+    archived: chat.archived === true,
   };
 };
 
@@ -149,6 +155,7 @@ function AILearningAssistant() {
   const [activeChatId, setActiveChatId] = useState(null);
   const [isTyping, setIsTyping] = useState(false);
   const [showHistory, setShowHistory] = useState(true);
+  const [showArchived, setShowArchived] = useState(false);
   const [input, setInput] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [loadedUserId, setLoadedUserId] = useState(null);
@@ -183,7 +190,16 @@ function AILearningAssistant() {
 
     if (savedChats.length > 0) {
       setChats(savedChats);
-      setActiveChatId(savedChats[0].id);
+      const firstActiveChat = savedChats
+        .filter((chat) => !chat.archived)
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)[0];
+      if (firstActiveChat) {
+        setActiveChatId(firstActiveChat.id);
+      } else {
+        const newChat = makeChat();
+        setChats([newChat, ...savedChats]);
+        setActiveChatId(newChat.id);
+      }
     } else {
       const firstChat = makeChat();
 
@@ -221,6 +237,9 @@ function AILearningAssistant() {
   );
 
   const messages = activeChat?.messages || [];
+  const visibleChats = chats
+    .filter((chat) => chat.archived === showArchived)
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
 
   const updateActiveChat = (chatId, updater) => {
     setChats((previous) =>
@@ -405,38 +424,60 @@ function AILearningAssistant() {
     setErrorMessage("");
   };
 
-  const clearCurrentChat = () => {
-    if (isTyping || !activeChat) return;
-
-    const resetMessages = makeInitialMessages();
-
-    updateActiveChat(activeChat.id, (chat) => ({
-      ...chat,
-      title: "New conversation",
-      messages: resetMessages,
-    }));
-
-    setErrorMessage("");
-    setInput("");
+  const togglePinned = (chatId) => {
+    if (isTyping) return;
+    setChats((previous) => previous.map((chat) =>
+      chat.id === chatId
+        ? { ...chat, pinned: !chat.pinned, updatedAt: Date.now() }
+        : chat
+    ));
   };
 
-  const deleteCurrentChat = () => {
-    if (isTyping || !activeChat) return;
+  const toggleArchived = (chatId) => {
+    if (isTyping) return;
+    const chat = chats.find((item) => item.id === chatId);
+    if (!chat) return;
+    const shouldArchive = !chat.archived;
+    setChats((previous) => previous.map((item) =>
+      item.id === chatId
+        ? { ...item, archived: shouldArchive, updatedAt: Date.now() }
+        : item
+    ));
+    if (shouldArchive && activeChatId === chatId) {
+      const nextChat = chats
+        .filter((item) => item.id !== chatId && !item.archived)
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)[0];
+      if (nextChat) {
+        setActiveChatId(nextChat.id);
+      } else {
+        const newChat = makeChat();
+        setChats((previous) => [newChat, ...previous.map((item) =>
+          item.id === chatId ? { ...item, archived: true, updatedAt: Date.now() } : item
+        )]);
+        setActiveChatId(newChat.id);
+      }
+      setInput("");
+      setErrorMessage("");
+    } else if (!shouldArchive) {
+      setShowArchived(false);
+      setActiveChatId(chatId);
+    }
+  };
 
-    const remainingChats = chats.filter(
-      (chat) => chat.id !== activeChat.id
-    );
-
-    if (remainingChats.length === 0) {
+  const deleteChat = (chatId) => {
+    if (isTyping) return;
+    const remainingChats = chats.filter((chat) => chat.id !== chatId);
+    const availableChats = remainingChats.filter((chat) => !chat.archived);
+    const nextChat = availableChats
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)[0];
+    if (remainingChats.length === 0 || (chatId === activeChatId && !nextChat)) {
       const newChat = makeChat();
-
-      setChats([newChat]);
+      setChats([newChat, ...remainingChats]);
       setActiveChatId(newChat.id);
     } else {
       setChats(remainingChats);
-      setActiveChatId(remainingChats[0].id);
+      if (chatId === activeChatId) setActiveChatId(nextChat?.id || remainingChats[0].id);
     }
-
     setInput("");
     setErrorMessage("");
   };
@@ -493,7 +534,15 @@ function AILearningAssistant() {
             }`}
           >
             <div className="ai-history-heading">
-              <h3>Recent Chats</h3>
+              <h3>{showArchived ? "Archived Chats" : "Recent Chats"}</h3>
+
+              <button
+                className="ai-history-view-toggle"
+                onClick={() => setShowArchived((value) => !value)}
+                title={showArchived ? "Show recent chats" : "Show archived chats"}
+              >
+                <Archive size={14} /> {showArchived ? "Recent" : "Archived"}
+              </button>
 
               <button
                 className="ai-icon-button"
@@ -514,30 +563,38 @@ function AILearningAssistant() {
             </button>
 
             <div className="ai-history-list">
-              {chats.map((chat) => (
-                <button
-                  key={chat.id}
-                  className={`ai-history-item ${
-                    chat.id === activeChatId ? "active" : ""
-                  }`}
-                  onClick={() => switchChat(chat.id)}
-                  disabled={isTyping}
-                >
-                  <MessageCircle size={16} />
-
-                  <span className="ai-history-title">
-                    {chat.title || "New conversation"}
-                    <small>
-                      {formatChatTime(chat.updatedAt)}
-                    </small>
-                  </span>
-                </button>
+              {visibleChats.map((chat) => (
+                <div className="ai-history-row" key={chat.id}>
+                  <button
+                    className={`ai-history-item ${chat.id === activeChatId ? "active" : ""}`}
+                    onClick={() => switchChat(chat.id)}
+                    disabled={isTyping}
+                    title={chat.title || "New conversation"}
+                  >
+                    {chat.pinned ? <Pin size={15} /> : <MessageCircle size={16} />}
+                    <span className="ai-history-title">
+                      {chat.title || "New conversation"}
+                      <small>{formatChatTime(chat.updatedAt)}</small>
+                    </span>
+                  </button>
+                  <div className="ai-history-actions">
+                    <button type="button" onClick={() => togglePinned(chat.id)} disabled={isTyping} title={chat.pinned ? "Unpin chat" : "Pin chat"} aria-label={chat.pinned ? "Unpin chat" : "Pin chat"}>
+                      <Pin size={14} />
+                    </button>
+                    <button type="button" onClick={() => toggleArchived(chat.id)} disabled={isTyping} title={chat.archived ? "Restore chat" : "Archive chat"} aria-label={chat.archived ? "Restore chat" : "Archive chat"}>
+                      <Archive size={14} />
+                    </button>
+                    <button type="button" onClick={() => deleteChat(chat.id)} disabled={isTyping} title="Delete chat" aria-label="Delete chat">
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
               ))}
 
-              {chats.length === 0 && (
+              {visibleChats.length === 0 && (
                 <div className="ai-history-empty">
                   <MessageCircle size={25} />
-                  <p>Your conversations will appear here.</p>
+                  <p>{showArchived ? "No archived conversations." : "Your conversations will appear here."}</p>
                 </div>
               )}
             </div>
@@ -579,9 +636,9 @@ function AILearningAssistant() {
 
               <button
                 className="ai-icon-button"
-                onClick={clearCurrentChat}
-                disabled={isTyping}
-                title="Clear current conversation"
+                onClick={() => deleteChat(activeChat.id)}
+                disabled={isTyping || !activeChat}
+                title="Delete current conversation"
               >
                 <Trash2 size={17} />
               </button>

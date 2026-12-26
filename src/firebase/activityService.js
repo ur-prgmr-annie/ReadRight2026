@@ -20,6 +20,37 @@ const ACTIVITIES_COLLECTION = "activities";
 const ENROLLMENTS_COLLECTION = "classEnrollments";
 const SUBMISSIONS_COLLECTION = "activitySubmissions";
 
+export const uploadStudentActivityFile = async (file) => {
+  if (!file) throw new Error("Please select a file.");
+  const allowedTypes = [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/jpeg",
+    "image/png"
+  ];
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Only PDF, DOC, DOCX, JPG, and PNG files are allowed.");
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error("File size must not exceed 15 MB.");
+  }
+  if (!auth.currentUser) throw new Error("You must be logged in to upload a file.");
+  const token = await auth.currentUser.getIdToken();
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await apiFetch("/api/student/activity-submissions/upload", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData
+  });
+  const result = await response.json();
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Unable to upload your file.");
+  }
+  return result.file;
+};
+
 const VALID_ACTIVITY_TYPES = [
   "reading",
   "grammar",
@@ -663,7 +694,8 @@ export const saveStudentActivityDraft = async (
 export const submitStudentActivity = async (
   studentId,
   activity,
-  answerText
+  answerText,
+  attachment = null
 ) => {
   try {
     getAuthenticatedUser(studentId);
@@ -672,8 +704,8 @@ export const submitStudentActivity = async (
       throw new Error("Missing student or activity information.");
     }
 
-    if (!answerText?.trim()) {
-      throw new Error("Please enter your answer.");
+    if (!answerText?.trim() && !attachment?.fileUrl) {
+      throw new Error("Write an answer or attach a file before submitting.");
     }
 
     const submissionId = `${activity.id}_${studentId}`;
@@ -690,8 +722,10 @@ export const submitStudentActivity = async (
       studentId,
       teacherId: activity.teacherId,
       answerText: answerText.trim(),
-      fileUrl: "",
-      fileName: "",
+      fileUrl: attachment?.fileUrl || "",
+      fileName: attachment?.fileName || "",
+      fileType: attachment?.fileType || "",
+      fileSize: Number(attachment?.fileSize) || 0,
       status: "submitted",
       submittedAt: serverTimestamp(),
       updatedAt: serverTimestamp()
@@ -708,6 +742,8 @@ export const submitStudentActivity = async (
         answerText: submissionData.answerText,
         fileUrl: submissionData.fileUrl,
         fileName: submissionData.fileName,
+        fileType: submissionData.fileType,
+        fileSize: submissionData.fileSize,
         submittedAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });

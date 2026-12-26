@@ -223,6 +223,16 @@ export const joinClassByCode = async (studentId, inputCode) => {
     enrollmentCode
   );
 
+  const existingStudentEnrollments = await getDocs(query(
+    collection(db, ENROLLMENTS_COLLECTION),
+    where("studentId", "==", studentId)
+  ));
+  const existingClassIds = new Set(
+    existingStudentEnrollments.docs
+      .map((enrollmentDoc) => enrollmentDoc.data().classId)
+      .filter(Boolean)
+  );
+
   return runTransaction(db, async (transaction) => {
     const studentSnapshot = await transaction.get(studentRef);
     const codeSnapshot = await transaction.get(codeRef);
@@ -265,8 +275,8 @@ export const joinClassByCode = async (studentId, inputCode) => {
       throw new Error("Invalid class enrollment code.");
     }
 
-    if (enrollmentSnapshot.exists()) {
-      throw new Error("You are already enrolled in this class.");
+    if (enrollmentSnapshot.exists() || existingClassIds.has(classId)) {
+      throw new Error("This account is already registered in this class.");
     }
 
     transaction.set(enrollmentRef, {
@@ -407,6 +417,30 @@ export const getClassRoster = async (teacherId, classId) => {
   }
 
   return result.roster || [];
+};
+
+export const removeStudentFromClass = async (
+  teacherId,
+  classId,
+  enrollmentId
+) => {
+  const currentUser = getAuthenticatedUser(teacherId);
+  if (!classId || typeof classId !== "string" || !enrollmentId || typeof enrollmentId !== "string") {
+    throw new Error("A valid class and enrollment are required.");
+  }
+  const token = await currentUser.getIdToken();
+  const response = await apiFetch(
+    `/api/teacher/classes/${encodeURIComponent(classId)}/enrollments/${encodeURIComponent(enrollmentId)}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` }
+    }
+  );
+  const result = await response.json();
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Unable to remove the student from this class.");
+  }
+  return true;
 };
 
 // =====================================

@@ -95,6 +95,25 @@
   margin: 0;
 }
 
+.ai-history-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #788596;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.ai-history-view-toggle:hover {
+  background: #edf2f7;
+  color: #17365d;
+}
+
 .ai-icon-button {
   display: flex;
   align-items: center;
@@ -125,6 +144,49 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.ai-history-row {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.ai-history-row > .ai-history-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-history-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
+.ai-history-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #8b98a7;
+  cursor: pointer;
+}
+
+.ai-history-actions button:hover {
+  background: #e8eef4;
+  color: #17365d;
+}
+
+.ai-history-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ai-history-empty {
