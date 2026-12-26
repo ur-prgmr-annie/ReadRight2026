@@ -10,9 +10,7 @@ const express = require("express");
 const cors = require("cors");
 const OpenAI = require("openai");
 
-const serviceAccount = require("./serviceAccountKey.json");
-
-const { initializeApp, cert } = require("firebase-admin/app");
+const { initializeApp, cert, getApps } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const {
   getFirestore,
@@ -26,10 +24,24 @@ const PORT = 3000;
 // FIREBASE ADMIN INITIALIZATION
 // ========================================
 
-initializeApp({
-  credential: cert(serviceAccount),
-  projectId: "readright-48e85"
-});
+// ========================================
+// FIREBASE ADMIN INITIALIZATION
+// ========================================
+
+const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
+  ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+  : null;
+
+if (!serviceAccount) {
+  throw new Error("FIREBASE_SERVICE_ACCOUNT environment variable is missing.");
+}
+
+if (!getApps().length) {
+  initializeApp({
+    credential: cert(serviceAccount),
+    projectId: "readright-48e85"
+  });
+}
 
 const auth = getAuth();
 const db = getFirestore();
