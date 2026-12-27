@@ -117,6 +117,32 @@
   font-weight: 700;
 }
 
+.teacher-profile-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.teacher-profile-camera-btn {
+  position: absolute;
+  right: -2px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #d96b27;
+  color: #fff;
+  cursor: pointer;
+}
+
+.teacher-profile-camera-btn:disabled {
+  cursor: wait;
+}
+
 .teacher-profile-avatar img {
   width: 100%;
   height: 100%;

@@ -131,11 +131,15 @@ export const updateUserProfile = async (uid, profileData) => {
     const allowedFields = [
       "firstName",
       "lastName",
+      "email",
       "phone",
       "birthday",
       "address",
       "bio",
-      "profilePicture"
+      "profilePicture",
+      "position",
+      "department",
+      "employeeId"
     ];
 
     const updates = {};

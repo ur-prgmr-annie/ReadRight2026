@@ -112,7 +112,7 @@ function TeacherTopbar({ menuOpen, onMenuToggle }) {
           onClick={() => navigate("/teacher/profile")}
         >
           <div className="teacher-avatar">
-            {initials}
+            {userProfile?.profilePicture ? <img src={userProfile.profilePicture} alt="" /> : initials}
           </div>
 
           <div className="teacher-profile-info">
