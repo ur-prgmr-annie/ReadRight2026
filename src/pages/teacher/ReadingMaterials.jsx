@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Download } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
 import {
@@ -172,6 +173,23 @@ function ReadingMaterials() {
   }, [currentUser?.uid]);
 
   // =====================================
+  const downloadMaterialFile = async (material) => {
+    try {
+      const response = await fetch(material.fileUrl);
+      if (!response.ok) throw new Error("Unable to download the file.");
+      const blobUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = material.fileName || "reading-material";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch (error) {
+      console.error("Download material error:", error);
+      window.open(material.fileUrl, "_blank", "noopener,noreferrer");
+    }
+  };
   // FILTER MATERIALS
   // =====================================
 
@@ -1206,19 +1224,23 @@ function ReadingMaterials() {
                       {formatFileSize(selectedMaterial.fileSize)}
                     </p>
 
-                    <a
-                      href={selectedMaterial.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        display: "inline-block",
-                        marginTop: "8px",
-                        color: "#245A81",
-                        fontWeight: 600
-                      }}
-                    >
-                      Open / Download File
-                    </a>
+                    {selectedMaterial.fileType?.startsWith("image/") && (
+                      <img src={selectedMaterial.fileUrl} alt={selectedMaterial.fileName || selectedMaterial.title} style={{ display: "block", width: "100%", maxHeight: "520px", objectFit: "contain", marginTop: "14px", borderRadius: "8px" }} />
+                    )}
+
+                    {selectedMaterial.fileType === "application/pdf" && (
+                      <iframe src={selectedMaterial.fileUrl} title={selectedMaterial.fileName || selectedMaterial.title} style={{ display: "block", width: "100%", height: "min(65vh, 700px)", marginTop: "14px", border: "1px solid #D8E0E8", borderRadius: "8px", background: "#FFFFFF" }} />
+                    )}
+
+                    {!selectedMaterial.fileType?.startsWith("image/") && selectedMaterial.fileType !== "application/pdf" && (
+                      <a href={selectedMaterial.fileUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: "8px", color: "#245A81", fontWeight: 600 }}>
+                        Open file preview
+                      </a>
+                    )}
+
+                    <button type="button" onClick={() => downloadMaterialFile(selectedMaterial)} style={{ display: "inline-flex", alignItems: "center", gap: "8px", marginTop: "14px", padding: "10px 14px", border: "0", borderRadius: "8px", background: "#245A81", color: "#FFFFFF", fontWeight: 600, cursor: "pointer" }}>
+                      <Download size={16} /> Download file
+                    </button>
                   </div>
                 </>
               )}

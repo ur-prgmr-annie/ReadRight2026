@@ -823,3 +823,19 @@
     font-size: 10px;
   }
 }
+
+.history-best-attempt,
+.history-attempt-number {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.history-best-attempt {
+  color: #24734a;
+}
+
+.history-attempt-number {
+  color: #7b8794;
+}

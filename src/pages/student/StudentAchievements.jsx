@@ -45,7 +45,7 @@ const buildAchievements = (stats) => {
     {
       id: "first-step",
       title: "First Steps",
-      description: "Complete your first lesson, practice, or class activity.",
+      description: "Complete your first teacher-graded class activity.",
       category: "Getting Started",
       icon: GraduationCap,
       color: "blue",
@@ -54,31 +54,20 @@ const buildAchievements = (stats) => {
       earnedAt: getMilestoneDate(events, () => true),
     },
     {
-      id: "grammar-practice",
-      title: "Grammar Explorer",
-      description: "Complete 5 grammar practice sessions.",
+      id: "grammar-activity-achiever",
+      title: "Grammar Achiever",
+      description: "Complete 5 teacher-graded grammar activities.",
       category: "Grammar",
       icon: Sparkles,
       color: "orange",
-      value: stats?.completedAttempts || 0,
+      value: events.filter((event) => event.type === "grammar-activity").length,
       target: 5,
-      earnedAt: getMilestoneDate(events, (event) => event.type === "grammar-practice", 5),
-    },
-    {
-      id: "lesson-explorer",
-      title: "Lesson Explorer",
-      description: "Complete 5 grammar lessons.",
-      category: "Lessons",
-      icon: BookOpen,
-      color: "teal",
-      value: stats?.completedLessons || 0,
-      target: 5,
-      earnedAt: getMilestoneDate(events, (event) => event.type === "grammar-lesson", 5),
+      earnedAt: getMilestoneDate(events, (event) => event.type === "grammar-activity", 5),
     },
     {
       id: "activity-finisher",
       title: "Activity Finisher",
-      description: "Submit 5 class activities.",
+      description: "Complete 5 class activities graded by your teacher.",
       category: "Activities",
       icon: Target,
       color: "purple",
@@ -89,7 +78,7 @@ const buildAchievements = (stats) => {
     {
       id: "perfect-score",
       title: "Perfect Score",
-      description: "Earn a 100% score on a practice or graded activity.",
+      description: "Earn a 100% score on a teacher-graded activity.",
       category: "Performance",
       icon: Star,
       color: "yellow",
@@ -100,7 +89,7 @@ const buildAchievements = (stats) => {
     {
       id: "steady-learner",
       title: "Steady Learner",
-      description: "Learn on 7 consecutive days.",
+      description: "Complete teacher-graded activities on 7 consecutive days.",
       category: "Consistency",
       icon: Flame,
       color: "orange",
@@ -111,7 +100,7 @@ const buildAchievements = (stats) => {
     {
       id: "high-achiever",
       title: "High Achiever",
-      description: "Average at least 85% across 5 scored activities.",
+      description: "Average at least 85% across 5 teacher-graded activities.",
       category: "Performance",
       icon: Crown,
       color: "yellow",
@@ -347,10 +336,10 @@ function StudentAchievements() {
                 </ol>
                 <p className="achievement-points-note">
                   {rankBy === "points"
-                    ? "Points come from completed grammar practice, lessons, and class activities."
+                    ? "Points come from class activities graded by your teacher."
                     : rankBy === "activities"
-                      ? "Submitted and graded class activities are included."
-                      : "Score rankings use each student's average graded work in the selected category. Students without a score are not ranked."}
+                      ? "Only class activities graded by your teacher are included."
+                      : "Score rankings use teacher-graded class activity scores. Students without a score are not ranked."}
                 </p>
               </>
             ) : leaderboardData?.cohort ? (

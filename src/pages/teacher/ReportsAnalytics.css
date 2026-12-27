@@ -88,6 +88,29 @@
   transition: 0.2s ease;
 }
 
+.student-rankings-panel {
+  margin-bottom: 22px;
+}
+
+.student-rankings-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #44546a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.student-rankings-filter select {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #dce3eb;
+  border-radius: 7px;
+  background: #fff;
+  color: #34445a;
+  font: inherit;
+}
+
 .reports-export-btn:hover {
   background: #245a81;
   transform: translateY(-1px);
@@ -704,4 +727,76 @@
   .reports-summary-card {
     padding: 15px;
   }
+}
+
+/* STUDENT RANKINGS */
+.student-rankings-panel .reports-panel-heading {
+  align-items: center;
+}
+
+.student-rankings-panel .reports-table {
+  min-width: 420px;
+}
+
+.student-rankings-panel .reports-table th:first-child,
+.student-rankings-panel .reports-table td:first-child {
+  width: 76px;
+  color: #245a81;
+  font-weight: 750;
+}
+
+.student-rankings-panel .reports-table td:nth-child(2) {
+  color: #17365d;
+  font-weight: 650;
+}
+
+.student-rankings-panel .reports-table td:last-child {
+  color: #245a81;
+  font-weight: 700;
+}
+
+.student-rankings-filter select {
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.student-rankings-filter select:focus {
+  border-color: #245a81;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(36, 90, 129, 0.1);
+}
+
+@media (max-width: 700px) {
+  .student-rankings-panel .reports-panel-heading {
+    align-items: stretch;
+  }
+
+  .student-rankings-filter {
+    justify-content: space-between;
+    width: 100%;
+  }
+}
+.student-rankings-grade-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+
+.student-rankings-grade-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e7edf3;
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+
+.student-rankings-grade-card h3 {
+  margin: 0 0 11px;
+  color: #17365d;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.student-rankings-grade-card .reports-table {
+  min-width: 420px;
 }

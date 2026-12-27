@@ -28,12 +28,18 @@ const PORT = 3000;
 // FIREBASE ADMIN INITIALIZATION
 // ========================================
 
+const fs = require("fs");
+const serviceAccountPath = path.join(__dirname, "serviceAccountKey.json");
 const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
   ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
-  : null;
+  : fs.existsSync(serviceAccountPath)
+    ? JSON.parse(fs.readFileSync(serviceAccountPath, "utf8"))
+    : null;
 
 if (!serviceAccount) {
-  throw new Error("FIREBASE_SERVICE_ACCOUNT environment variable is missing.");
+  throw new Error(
+    "Firebase credentials are missing. Set FIREBASE_SERVICE_ACCOUNT or add server/serviceAccountKey.json."
+  );
 }
 
 if (!getApps().length) {
@@ -590,54 +596,19 @@ app.post("/api/student/notifications/submission", verifyAuthenticatedUser, async
 // ========================================
 
 const getStudentLearningMetrics = async (studentId) => {
-  const [attemptsSnapshot, lessonsSnapshot, submissionsSnapshot] =
-    await Promise.all([
-      db.collection("grammarPracticeAttempts")
-        .where("studentId", "==", studentId)
-        .get(),
-      db.collection("grammarProgress")
-        .where("studentId", "==", studentId)
-        .get(),
-      db.collection("activitySubmissions")
-        .where("studentId", "==", studentId)
-        .get(),
-    ]);
-
-  let points = 0;
-  const scores = { Grammar: [], Reading: [], Writing: [] };
-
-  attemptsSnapshot.docs.forEach((attemptDoc) => {
-    const attempt = attemptDoc.data();
-    if (attempt.status !== "completed") return;
-    points += 10 + Math.round((Number(attempt.score) || 0) / 10);
-    const score = Number(attempt.score);
-    if (Number.isFinite(score) && score >= 0 && score <= 100) scores.Grammar.push(score);
-  });
-
-  lessonsSnapshot.docs.forEach((lessonDoc) => {
-    if (lessonDoc.data().status === "completed") points += 10;
-  });
-
-  const completedSubmissions = submissionsSnapshot.docs
+  const submissionsSnapshot = await db.collection("activitySubmissions")
+    .where("studentId", "==", studentId)
+    .get();
+  const gradedSubmissions = submissionsSnapshot.docs
     .map((submissionDoc) => submissionDoc.data())
-    .filter((submission) => ["submitted", "graded"].includes(submission.status));
+    .filter((submission) => submission.status === "graded" && submission.activityId);
 
-  points += completedSubmissions.length * 5;
-
-  const gradedSubmissions = completedSubmissions.filter((submission) =>
-    submission.status === "graded" &&
-    submission.activityId &&
-    Number.isFinite(Number(submission.score))
-  );
+  const scores = { Grammar: [], Reading: [], Writing: [] };
   const activitySnapshots = await Promise.all(
-    gradedSubmissions.map((submission) =>
-      db.collection("activities").doc(submission.activityId).get()
-    )
+    gradedSubmissions.map((submission) => db.collection("activities").doc(submission.activityId).get())
   );
   gradedSubmissions.forEach((submission, index) => {
-    const activity = activitySnapshots[index]?.exists
-      ? activitySnapshots[index].data()
-      : null;
+    const activity = activitySnapshots[index]?.exists ? activitySnapshots[index].data() : null;
     const total = Number(activity?.totalPoints);
     const score = Number(submission.score);
     if (!activity || !Number.isFinite(total) || total <= 0 || !Number.isFinite(score)) return;
@@ -660,12 +631,9 @@ const getStudentLearningMetrics = async (studentId) => {
   );
   const allScores = Object.values(scores).flat();
   return {
-    points,
-    activityCount: completedSubmissions.length,
-    scores: {
-      overall: average(allScores),
-      ...categories
-    }
+    points: gradedSubmissions.length * 5,
+    activityCount: gradedSubmissions.length,
+    scores: { overall: average(allScores), ...categories }
   };
 };
 

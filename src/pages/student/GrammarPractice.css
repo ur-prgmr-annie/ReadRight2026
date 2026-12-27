@@ -1237,3 +1237,22 @@
     font-size: 10px;
   }
 }
+
+.published-practice-attempt-summary {
+  margin: 14px 0 0;
+  color: #68788a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.published-practice-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.practice-best-result {
+  display: block;
+  margin-top: 8px;
+  color: #5d6e80;
+  font-size: 13px;
+}

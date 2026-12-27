@@ -7,7 +7,7 @@ import {
   query,
   where,
   serverTimestamp,
-  setDoc,
+  runTransaction,
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
@@ -50,92 +50,97 @@ const verifyStudent = async () => {
 
 export const saveGrammarPracticeAttempt = async (attemptData) => {
   const currentUser = await verifyStudent();
+  if (!attemptData || typeof attemptData !== "object") throw new Error("Invalid practice data.");
+  const { practiceId, practiceTitle, category, difficulty, totalQuestions, correctAnswers, incorrectAnswers, score, answers } = attemptData;
+  if (!practiceId || typeof practiceId !== "string") throw new Error("A valid practice is required.");
+  if (!category || typeof category !== "string") throw new Error("Practice category is required.");
+  if (!Number.isInteger(totalQuestions) || totalQuestions <= 0) throw new Error("Invalid total number of questions.");
+  if (!Number.isInteger(correctAnswers) || correctAnswers < 0 || correctAnswers > totalQuestions) throw new Error("Invalid number of correct answers.");
+  if (incorrectAnswers !== totalQuestions - correctAnswers) throw new Error("Practice answer totals do not match.");
+  const calculatedScore = Math.round((correctAnswers / totalQuestions) * 100);
+  if (score !== calculatedScore) throw new Error("Invalid practice score.");
 
-  if (!attemptData || typeof attemptData !== "object") {
-    throw new Error("Invalid practice data.");
+  const attemptsQuery = query(collection(db, PRACTICE_COLLECTION), where("studentId", "==", currentUser.uid));
+  const priorAttemptsSnapshot = await getDocs(attemptsQuery);
+  const priorAttempts = priorAttemptsSnapshot.docs
+    .map((attemptDoc) => ({ id: attemptDoc.id, ...attemptDoc.data() }))
+    .filter((attempt) => attempt.practiceId === practiceId);
+  const priorBest = priorAttempts.reduce((best, attempt) => !best || Number(attempt.score) > Number(best.score) ? attempt : best, null);
+  const attemptRef = doc(collection(db, PRACTICE_COLLECTION));
+  const progressRef = doc(db, "grammarPracticeProgress", `${currentUser.uid}_${practiceId}`);
+
+  return runTransaction(db, async (transaction) => {
+    const progressSnapshot = await transaction.get(progressRef);
+    const savedProgress = progressSnapshot.exists() ? progressSnapshot.data() : null;
+    const attemptCount = savedProgress?.attemptCount ?? priorAttempts.length;
+    if (attemptCount >= 3) throw new Error("You have used all 3 attempts for this practice.");
+
+    const previousBestId = savedProgress?.bestAttemptId || priorBest?.id || "";
+    const previousBestScore = savedProgress?.bestScore ?? Number(priorBest?.score ?? -1);
+    const isBest = calculatedScore > previousBestScore;
+    const previousBestRef = previousBestId && isBest ? doc(db, PRACTICE_COLLECTION, previousBestId) : null;
+    if (previousBestRef) await transaction.get(previousBestRef);
+
+    const attemptNumber = attemptCount + 1;
+    const practiceAttempt = {
+      studentId: currentUser.uid,
+      practiceId,
+      practiceTitle: practiceTitle || category,
+      category,
+      difficulty: difficulty || "Beginner",
+      totalQuestions,
+      correctAnswers,
+      incorrectAnswers,
+      score: calculatedScore,
+      answers: Array.isArray(answers) ? answers : [],
+      attemptNumber,
+      isBest,
+      status: "completed",
+      completedAt: serverTimestamp(),
+      createdAt: serverTimestamp(),
+    };
+
+    if (previousBestRef && isBest) transaction.update(previousBestRef, { isBest: false });
+    transaction.set(attemptRef, practiceAttempt);
+    transaction.set(progressRef, {
+      studentId: currentUser.uid,
+      practiceId,
+      attemptCount: attemptNumber,
+      bestScore: isBest ? calculatedScore : previousBestScore,
+      bestAttemptId: isBest ? attemptRef.id : previousBestId,
+      updatedAt: serverTimestamp(),
+    });
+    return { id: attemptRef.id, ...practiceAttempt, bestScore: isBest ? calculatedScore : previousBestScore };
+  });
+};
+// =====================================
+// GET STUDENT PRACTICE HISTORY
+// =====================================
+
+export const getTeacherGrammarPracticeAttempts = async (teacherId, studentIds = []) => {
+  if (!auth.currentUser || auth.currentUser.uid !== teacherId) {
+    throw new Error("You are not authorized to view these practice results.");
   }
 
-  const {
-    practiceId,
-    practiceTitle,
-    category,
-    difficulty,
-    totalQuestions,
-    correctAnswers,
-    incorrectAnswers,
-    score,
-    answers,
-  } = attemptData;
-
-  if (!category || typeof category !== "string") {
-    throw new Error("Practice category is required.");
+  const teacherSnapshot = await getDoc(doc(db, "users", teacherId));
+  const teacher = teacherSnapshot.exists() ? teacherSnapshot.data() : null;
+  if (teacher?.role !== "teacher" || teacher.status !== "active") {
+    throw new Error("Only active teachers can view practice results.");
   }
 
-  if (
-    !Number.isInteger(totalQuestions) ||
-    totalQuestions <= 0
-  ) {
-    throw new Error("Invalid total number of questions.");
+  const ids = [...new Set(studentIds.filter((studentId) => typeof studentId === "string" && studentId))];
+  const batches = [];
+  for (let index = 0; index < ids.length; index += 30) {
+    batches.push(ids.slice(index, index + 30));
   }
+  const snapshots = await Promise.all(batches.map((batch) =>
+    getDocs(query(collection(db, PRACTICE_COLLECTION), where("studentId", "in", batch)))
+  ));
 
-  if (
-    !Number.isInteger(correctAnswers) ||
-    correctAnswers < 0 ||
-    correctAnswers > totalQuestions
-  ) {
-    throw new Error("Invalid number of correct answers.");
-  }
-
-  if (incorrectAnswers !== totalQuestions - correctAnswers) {
-    throw new Error("Practice answer totals do not match.");
-  }
-
-  const calculatedScore = Math.round(
-    (correctAnswers / totalQuestions) * 100
-  );
-
-  if (score !== calculatedScore) {
-    throw new Error("Invalid practice score.");
-  }
-
-  const attemptId = doc(
-    collection(db, PRACTICE_COLLECTION)
-  ).id;
-
-  const attemptRef = doc(
-    db,
-    PRACTICE_COLLECTION,
-    attemptId
-  );
-
-  const practiceAttempt = {
-    studentId: currentUser.uid,
-
-    // Practice information
-    practiceId: practiceId || "",
-    practiceTitle: practiceTitle || category,
-    category,
-    difficulty: difficulty || "Beginner",
-
-    // Results
-    totalQuestions,
-    correctAnswers,
-    incorrectAnswers,
-    score: calculatedScore,
-    answers: Array.isArray(answers) ? answers : [],
-
-    // Status and timestamps
-    status: "completed",
-    completedAt: serverTimestamp(),
-    createdAt: serverTimestamp(),
-  };
-
-  await setDoc(attemptRef, practiceAttempt);
-
-  return {
-    id: attemptId,
-    ...practiceAttempt,
-  };
+  return snapshots.flatMap((snapshot) => snapshot.docs.map((practiceDoc) => ({
+    id: practiceDoc.id,
+    ...practiceDoc.data()
+  })));
 };
 
 // =====================================
@@ -165,7 +170,28 @@ export const getStudentGrammarPracticeHistory = async () => {
     return dateB - dateA;
   });
 
-  return attempts;
+  const bestAttemptByPractice = new Map();
+  const countsByPractice = new Map();
+  attempts.forEach((attempt) => {
+    const key = attempt.practiceId || attempt.practiceTitle || attempt.category;
+    countsByPractice.set(key, (countsByPractice.get(key) || 0) + 1);
+    const currentBest = bestAttemptByPractice.get(key);
+    if (!currentBest || Number(attempt.score) >= Number(currentBest.score)) {
+      bestAttemptByPractice.set(key, attempt);
+    }
+  });
+
+  const seenByPractice = new Map();
+  return attempts.map((attempt) => {
+    const key = attempt.practiceId || attempt.practiceTitle || attempt.category;
+    const seen = seenByPractice.get(key) || 0;
+    seenByPractice.set(key, seen + 1);
+    return {
+      ...attempt,
+      attemptNumber: attempt.attemptNumber || countsByPractice.get(key) - seen,
+      isBest: bestAttemptByPractice.get(key)?.id === attempt.id
+    };
+  });
 };
 
 // =====================================

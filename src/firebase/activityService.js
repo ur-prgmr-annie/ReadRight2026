@@ -360,14 +360,27 @@ export const getTeacherActivitySubmissions = async (
     ...submissionDoc.data()
   }));
 
-  submissions.sort((a, b) => {
+  const studentIds = [...new Set(submissions.map((submission) => submission.studentId).filter(Boolean))];
+  const studentProfiles = await Promise.all(studentIds.map(async (studentId) => {
+    const studentSnapshot = await getDoc(doc(db, "users", studentId));
+    if (!studentSnapshot.exists()) return [studentId, ""];
+    const student = studentSnapshot.data();
+    return [studentId, ((student.firstName || "") + " " + (student.lastName || "")).trim()];
+  }));
+  const studentNames = new Map(studentProfiles);
+  const namedSubmissions = submissions.map((submission) => ({
+    ...submission,
+    studentName: studentNames.get(submission.studentId) || submission.studentName || submission.studentFullName || submission.fullName || "Student"
+  }));
+
+  namedSubmissions.sort((a, b) => {
     const dateA = a.submittedAt?.toMillis?.() || 0;
     const dateB = b.submittedAt?.toMillis?.() || 0;
 
     return dateB - dateA;
   });
 
-  return submissions;
+  return namedSubmissions;
 };
 
 // =====================================

@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import GrammarPracticeSubmissions from "./GrammarPracticeSubmissions";
 
 import {
   getTeacherSubmissions,
@@ -24,6 +25,7 @@ import "./StudentSubmissions.css";
 
 function StudentSubmissions() {
   const { currentUser } = useAuth();
+  const [activeSubmissionTab, setActiveSubmissionTab] = useState("activities");
 
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -268,8 +270,7 @@ function StudentSubmissions() {
       submission.studentName ||
       submission.studentFullName ||
       submission.fullName ||
-      submission.studentId ||
-      "Unknown Student"
+      "Student"
     );
   };
 
@@ -310,14 +311,21 @@ function StudentSubmissions() {
 
         <div className="submissions-header-info">
           <span>SUBMISSION OVERVIEW</span>
-
-          <strong>
-            {totalSubmissions} Total Submissions
-          </strong>
+          <strong>{totalSubmissions} Total Submissions</strong>
         </div>
       </div>
 
-      {/* NOTIFICATION */}
+      <div className="submission-view-tabs" role="tablist" aria-label="Submission type">
+        <button type="button" role="tab" aria-selected={activeSubmissionTab === "activities"} className={activeSubmissionTab === "activities" ? "active" : ""} onClick={() => setActiveSubmissionTab("activities")}>
+          Activity Submissions
+        </button>
+        <button type="button" role="tab" aria-selected={activeSubmissionTab === "grammar"} className={activeSubmissionTab === "grammar" ? "active" : ""} onClick={() => setActiveSubmissionTab("grammar")}>
+          Grammar Practice
+        </button>
+      </div>
+
+      {activeSubmissionTab === "activities" ? <>
+        {/* NOTIFICATION */}
       {error && (
         <div className="submission-error-message">
           {error}
@@ -494,7 +502,6 @@ function StudentSubmissions() {
 
                           <div>
                             <strong>{studentName}</strong>
-                            <span>{submission.studentId}</span>
                           </div>
 
                         </div>
@@ -585,7 +592,7 @@ function StudentSubmissions() {
                   {getStudentName(selectedSubmission)}
                 </h2>
 
-                <p>{selectedSubmission.studentId}</p>
+
               </div>
 
               <button
@@ -814,6 +821,7 @@ function StudentSubmissions() {
         </div>
       )}
 
+          </> : <GrammarPracticeSubmissions embedded />}
     </div>
   );
 }

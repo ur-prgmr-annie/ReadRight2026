@@ -38,6 +38,7 @@ function ReportsAnalytics() {
   const [submissions, setSubmissions] = useState([]);
   const [gradeFilter, setGradeFilter] = useState("All Grades");
   const [reportPeriod, setReportPeriod] = useState("This Month");
+  const [rankingMetric, setRankingMetric] = useState("averageScore");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -98,12 +99,64 @@ function ReportsAnalytics() {
   const maxMonthly = Math.max(1, ...monthly.map((item) => Math.max(item.submissions, item.evaluated)));
   const recentRows = [...filteredSubmissions].sort((a, b) => (toDate(b.submittedAt)?.getTime() || 0) - (toDate(a.submittedAt)?.getTime() || 0)).slice(0, 30);
   const classAverage = averageScore(graded);
+  const studentRankings = useMemo(() => {
+    const roster = students.flatMap((student) => {
+      const gradeLevels = [...new Set((student.classes || [])
+        .map((item) => item.gradeLevel)
+        .filter((grade) => grade && (gradeFilter === "All Grades" || grade === gradeFilter)))];
+      return gradeLevels.flatMap((grade) => {
+        const gradeClassIds = new Set(classes.filter((item) => item.gradeLevel === grade).map((item) => item.id));
+        const studentSubmissions = filteredSubmissions.filter((submission) =>
+          submission.studentId === student.studentId && gradeClassIds.has(submission.classId)
+        );
+        const studentGraded = studentSubmissions.filter((submission) => submission.status === "graded" && Number(submission.totalPoints) > 0 && Number.isFinite(Number(submission.score)));
+        const activityScores = studentGraded.map((submission) => Number(submission.score) / Number(submission.totalPoints) * 100);
+        const scores = activityScores;
+        return [{
+          studentId: student.studentId,
+          grade,
+          name: student.fullName || student.name || "Student",
+          activities: studentGraded.length,
+          averageScore: scores.length ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length) : null
+        }];
+      });
+    });
+    const eligible = roster
+      .filter((student) => rankingMetric !== "averageScore" || student.averageScore !== null)
+      .sort((a, b) => a.grade.localeCompare(b.grade) || (b[rankingMetric] ?? -1) - (a[rankingMetric] ?? -1) || a.name.localeCompare(b.name));
+    let previousGrade = null;
+    let previousValue = null;
+    let currentRank = 0;
+    let gradePosition = 0;
+    return eligible.map((student) => {
+      if (student.grade !== previousGrade) {
+        previousGrade = student.grade;
+        previousValue = null;
+        currentRank = 0;
+        gradePosition = 0;
+      }
+      gradePosition += 1;
+      const value = student[rankingMetric];
+      if (value !== previousValue) currentRank = gradePosition;
+      previousValue = value;
+      return { ...student, rank: currentRank };
+    });
+  }, [students, classes, filteredSubmissions, gradeFilter, reportPeriod, rankingMetric]);
 
+  const rankingsByGrade = useMemo(() => {
+    const groups = new Map();
+    studentRankings.forEach((student) => {
+      const rows = groups.get(student.grade) || [];
+      rows.push(student);
+      groups.set(student.grade, rows);
+    });
+    return [...groups.entries()].map(([grade, groupStudents]) => ({ grade, students: groupStudents }));
+  }, [studentRankings]);
   const exportReport = () => exportCSV("ReadRight_Teacher_Class_Report.csv", recentRows.map((submission) => {
     const activity = activityMap.get(submission.activityId);
     const classItem = classMap.get(submission.classId);
     const student = students.find((item) => item.studentId === submission.studentId);
-    return { student: submission.studentName || submission.fullName || student?.fullName || "Student", studentId: submission.studentId, class: classItem?.className || "Class", grade: classItem?.gradeLevel || "—", section: classItem?.section || "—", activity: submission.activityTitle || activity?.title || "Activity", type: typeLabel(activity?.activityType), status: submission.status, score: submission.status === "graded" && Number(submission.totalPoints) > 0 ? `${Math.round(Number(submission.score) / Number(submission.totalPoints) * 100)}%` : "—", submittedAt: formatDate(submission.submittedAt) };
+    return { student: submission.studentName || submission.fullName || student?.fullName || "Student", class: classItem?.className || "Class", grade: classItem?.gradeLevel || "—", section: classItem?.section || "—", activity: submission.activityTitle || activity?.title || "Activity", type: typeLabel(activity?.activityType), status: submission.status, score: submission.status === "graded" && Number(submission.totalPoints) > 0 ? `${Math.round(Number(submission.score) / Number(submission.totalPoints) * 100)}%` : "—", submittedAt: formatDate(submission.submittedAt) };
   }));
 
   return <div className="reports-analytics-page">
@@ -113,12 +166,52 @@ function ReportsAnalytics() {
 
     <div className="reports-summary-grid">{[["Class Average", classAverage, "Across graded submissions", BarChart3, "blue"], ["Reading Performance", areaAverages[0].score, "Average graded reading score", BookOpen, "teal"], ["Grammar Performance", areaAverages[1].score, "Average graded grammar score", GraduationCap, "orange"], ["Writing Performance", areaAverages[2].score, "Average graded writing score", ClipboardCheck, "purple"]].map(([title, value, caption, Icon, color]) => <div className="reports-summary-card" key={title}><div className={`reports-summary-icon ${color}`}><Icon size={21} /></div><div><p>{title}</p><h2>{loading ? "—" : value === null ? "—" : `${value}%`}</h2><span>{caption}</span></div></div>)}</div>
 
+    <section className="reports-panel student-rankings-panel">
+      <div className="reports-panel-heading">
+        <div><h2>Student Rankings</h2><p>Separate rankings for each year level, using the selected report period.</p></div>
+        <label className="student-rankings-filter">Rank by
+          <select value={rankingMetric} onChange={(event) => setRankingMetric(event.target.value)}>
+            <option value="averageScore">Average score</option>
+            <option value="activities">Completed activities</option>
+          </select>
+        </label>
+      </div>
+      {loading ? (
+        <div className="reports-empty-state">Loading student rankings…</div>
+      ) : rankingsByGrade.length ? (
+        <div className="student-rankings-grade-grid">
+          {rankingsByGrade.map((group) => (
+            <section className="student-rankings-grade-card" key={group.grade}>
+              <h3>{group.grade}</h3>
+              <div className="reports-table-wrapper">
+                <table className="reports-table">
+                  <thead><tr><th>Rank</th><th>Student</th><th>{rankingMetric === "averageScore" ? "Average score" : "Completed activities"}</th></tr></thead>
+                  <tbody>
+                    {group.students.map((student) => (
+                      <tr key={student.studentId}>
+                        <td>#{student.rank}</td>
+                        <td>{student.name}</td>
+                        <td>{rankingMetric === "averageScore" ? String(student.averageScore) + "%" : student.activities}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="reports-empty-state">
+          {rankingMetric === "averageScore" ? "No graded scores in this report period." : "No student activity in this report period."}
+        </div>
+      )}
+    </section>
     <div className="reports-content-grid"><section className="reports-panel performance-panel"><div className="reports-panel-heading"><div><h2>Performance by Learning Area</h2><p>Average of graded submissions in the selected period.</p></div></div><div className="performance-bars">{areaAverages.map((item) => <div className="performance-bar-item" key={item.type}><div className="performance-bar-label"><span>{item.label}</span><strong>{item.score === null ? "No scores" : `${item.score}%`}</strong></div><div className="performance-bar-track"><div className={`performance-bar-fill ${item.color}`} style={{ width: `${item.score || 0}%` }} /></div></div>)}</div></section>
       <section className="reports-panel grade-performance-panel"><div className="reports-panel-heading"><div><h2>Grade Performance</h2><p>Classes and graded activity results by grade.</p></div></div><div className="grade-performance-list">{gradeRows.map((item) => <div className="grade-performance-item" key={item.grade}><div className="grade-performance-info"><strong>{item.grade}</strong><span>{item.score === null ? "No scores" : `${item.score}%`} · {item.students} students</span></div><div className="grade-performance-track"><div className="grade-performance-fill" style={{ width: `${item.score || 0}%` }} /></div></div>)}{!gradeRows.length && <p className="reports-empty-state">No classes found for this grade.</p>}</div></section></div>
 
     <section className="reports-panel monthly-reports-panel"><div className="reports-panel-heading"><div><h2>Monthly Submission Trends</h2><p>Submitted and graded class activities for your classes.</p></div><div className="monthly-chart-legend"><span><i className="legend-submissions" /> Submissions</span><span><i className="legend-evaluated" /> Graded</span></div></div><div className="monthly-chart">{monthly.map((item) => <div className="monthly-chart-column" key={item.month}><div className="monthly-chart-bars"><div className="monthly-bar submissions" style={{ height: `${item.submissions / maxMonthly * 100}%` }} title={`${item.submissions} submissions`} /><div className="monthly-bar evaluated" style={{ height: `${item.evaluated / maxMonthly * 100}%` }} title={`${item.evaluated} graded`} /></div><span>{item.month}</span></div>)}</div><div className="monthly-chart-scale"><span>0</span><span>{Math.round(maxMonthly / 4)}</span><span>{Math.round(maxMonthly / 2)}</span><span>{Math.round(maxMonthly * .75)}</span><span>{maxMonthly}</span></div></section>
 
-    <section className="reports-panel recent-reports-panel"><div className="reports-panel-heading"><div><h2>Student Submission Report</h2><p>Latest submissions filtered by grade and period.</p></div><span className="reports-count">{recentRows.length} records</span></div><div className="reports-table-wrapper"><table className="reports-table"><thead><tr><th>Student</th><th>Class</th><th>Activity</th><th>Type</th><th>Submitted</th><th>Status</th><th>Score</th></tr></thead><tbody>{loading ? <tr><td colSpan="7" className="reports-empty-state">Loading submissions…</td></tr> : recentRows.length ? recentRows.map((submission) => { const activity = activityMap.get(submission.activityId); const classItem = classMap.get(submission.classId); const student = students.find((item) => item.studentId === submission.studentId); const score = submission.status === "graded" && Number(submission.totalPoints) > 0 ? `${Math.round(Number(submission.score) / Number(submission.totalPoints) * 100)}%` : "—"; return <tr key={submission.id}><td>{submission.studentName || submission.fullName || student?.fullName || submission.studentId}</td><td>{classItem ? `${classItem.gradeLevel} ${classItem.section}` : "Class"}</td><td>{submission.activityTitle || activity?.title || "Activity"}</td><td>{typeLabel(activity?.activityType)}</td><td>{formatDate(submission.submittedAt)}</td><td><span className="reports-completed-status">{submission.status}</span></td><td>{score}</td></tr>; }) : <tr><td colSpan="7" className="reports-empty-state">No submissions match the selected grade and period.</td></tr>}</tbody></table></div></section>
+    <section className="reports-panel recent-reports-panel"><div className="reports-panel-heading"><div><h2>Student Submission Report</h2><p>Latest submissions filtered by grade and period.</p></div><span className="reports-count">{recentRows.length} records</span></div><div className="reports-table-wrapper"><table className="reports-table"><thead><tr><th>Student</th><th>Class</th><th>Activity</th><th>Type</th><th>Submitted</th><th>Status</th><th>Score</th></tr></thead><tbody>{loading ? <tr><td colSpan="7" className="reports-empty-state">Loading submissions…</td></tr> : recentRows.length ? recentRows.map((submission) => { const activity = activityMap.get(submission.activityId); const classItem = classMap.get(submission.classId); const student = students.find((item) => item.studentId === submission.studentId); const score = submission.status === "graded" && Number(submission.totalPoints) > 0 ? `${Math.round(Number(submission.score) / Number(submission.totalPoints) * 100)}%` : "—"; return <tr key={submission.id}><td>{submission.studentName || submission.fullName || student?.fullName || "Student"}</td><td>{classItem ? `${classItem.gradeLevel} ${classItem.section}` : "Class"}</td><td>{submission.activityTitle || activity?.title || "Activity"}</td><td>{typeLabel(activity?.activityType)}</td><td>{formatDate(submission.submittedAt)}</td><td><span className="reports-completed-status">{submission.status}</span></td><td>{score}</td></tr>; }) : <tr><td colSpan="7" className="reports-empty-state">No submissions match the selected grade and period.</td></tr>}</tbody></table></div></section>
   </div>;
 }
 

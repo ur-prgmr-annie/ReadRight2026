@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 
 import {
-  saveGrammarPracticeAttempt
+  saveGrammarPracticeAttempt,
+  getStudentGrammarPracticeHistory
 } from "../../firebase/grammarPracticeService";
 
 import {
@@ -32,6 +33,8 @@ import "./GrammarPractice.css";
 
 function GrammarPractice() {
   const [practices, setPractices] = useState([]);
+  const [practiceAttempts, setPracticeAttempts] = useState([]);
+  const [lastAttemptResult, setLastAttemptResult] = useState(null);
   const [selectedPractice, setSelectedPractice] = useState(null);
 
   const [activeTab, setActiveTab] = useState("practices");
@@ -62,9 +65,12 @@ function GrammarPractice() {
       setLoading(true);
       setLoadError("");
 
-      const result = await getPublishedGrammarPractices();
-
+      const [result, history] = await Promise.all([
+        getPublishedGrammarPractices(),
+        getStudentGrammarPracticeHistory()
+      ]);
       setPractices(result || []);
+      setPracticeAttempts(history || []);
     } catch (error) {
       console.error("Load published grammar practices error:", error);
 
@@ -82,6 +88,9 @@ function GrammarPractice() {
   // =====================================
 
   const openPractice = (practice) => {
+    const usedAttempts = practiceAttempts.filter((attempt) => attempt.practiceId === practice.id).length;
+    if (usedAttempts >= 3) return;
+    setLastAttemptResult(null);
     setSelectedPractice(practice);
     setCurrent(0);
     setAnswers({});
@@ -187,7 +196,7 @@ function GrammarPractice() {
         };
       });
 
-      await saveGrammarPracticeAttempt({
+      const savedAttempt = await saveGrammarPracticeAttempt({
         practiceId: selectedPractice.id,
         practiceTitle: selectedPractice.title,
         category: selectedPractice.category,
@@ -199,6 +208,11 @@ function GrammarPractice() {
         answers: attemptAnswers
       });
 
+      setLastAttemptResult(savedAttempt);
+      setPracticeAttempts((previous) => [
+        savedAttempt,
+        ...previous.map((attempt) => savedAttempt.isBest && attempt.practiceId === savedAttempt.practiceId ? { ...attempt, isBest: false } : attempt)
+      ]);
       setFinished(true);
 
       // Refresh history after successful save.
@@ -429,6 +443,13 @@ function GrammarPractice() {
                       </span>
                     </div>
 
+                    <div className="published-practice-attempt-summary">
+                      {(() => {
+                        const attemptsForPractice = practiceAttempts.filter((attempt) => attempt.practiceId === practice.id);
+                        const bestScore = attemptsForPractice.reduce((best, attempt) => Math.max(best, Number(attempt.score) || 0), 0);
+                        return <span>{attemptsForPractice.length}/3 attempts used · Best score {attemptsForPractice.length ? `${bestScore}%` : "—"}</span>;
+                      })()}
+                    </div>
                     <div className="published-practice-footer">
                       <span className="practice-difficulty">
                         {practice.difficulty || "Beginner"}
@@ -438,8 +459,9 @@ function GrammarPractice() {
                         type="button"
                         className="published-practice-button"
                         onClick={() => openPractice(practice)}
+                        disabled={practiceAttempts.filter((attempt) => attempt.practiceId === practice.id).length >= 3}
                       >
-                        Start Practice
+                        {practiceAttempts.filter((attempt) => attempt.practiceId === practice.id).length >= 3 ? "Attempts Complete" : "Start Practice"}
                         <ArrowRight size={16} />
                       </button>
                     </div>
@@ -735,6 +757,9 @@ function GrammarPractice() {
               </h2>
 
               <strong>{finalScore}%</strong>
+              <small className="practice-best-result">
+                Attempt {lastAttemptResult?.attemptNumber || 1} of 3 · Best recorded score {lastAttemptResult?.bestScore ?? finalScore}%
+              </small>
             </div>
 
             <div className="practice-result-stats">

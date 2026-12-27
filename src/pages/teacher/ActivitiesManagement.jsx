@@ -288,8 +288,7 @@ function ActivitiesManagement() {
       submission.studentName ||
       submission.studentFullName ||
       submission.fullName ||
-      submission.studentId ||
-      "Unknown Student"
+      "Student"
     );
   };
 

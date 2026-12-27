@@ -575,6 +575,9 @@ function GrammarPracticeHistory({ embedded = false }) {
                             Number(attempt.score) || 0
                           )}
                         </span>
+                        <small className={attempt.isBest ? "history-best-attempt" : "history-attempt-number"}>
+                          Attempt {attempt.attemptNumber || "-"}{attempt.isBest ? " - Best score" : ""}
+                        </small>
                       </div>
                     </td>
 
