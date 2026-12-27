@@ -447,7 +447,7 @@ function GrammarPractice() {
                       {(() => {
                         const attemptsForPractice = practiceAttempts.filter((attempt) => attempt.practiceId === practice.id);
                         const bestScore = attemptsForPractice.reduce((best, attempt) => Math.max(best, Number(attempt.score) || 0), 0);
-                        return <span>{attemptsForPractice.length}/3 attempts used · Best score {attemptsForPractice.length ? `${bestScore}%` : "—"}</span>;
+                        return <span>{attemptsForPractice.length}/3 attempts used Â· Best score {attemptsForPractice.length ? `${bestScore}%` : "â€”"}</span>;
                       })()}
                     </div>
                     <div className="published-practice-footer">
@@ -758,7 +758,7 @@ function GrammarPractice() {
 
               <strong>{finalScore}%</strong>
               <small className="practice-best-result">
-                Attempt {lastAttemptResult?.attemptNumber || 1} of 3 · Best recorded score {lastAttemptResult?.bestScore ?? finalScore}%
+                Attempt {lastAttemptResult?.attemptNumber || 1} of 3 Â· Best recorded score {lastAttemptResult?.bestScore ?? finalScore}%
               </small>
             </div>
 
