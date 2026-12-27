@@ -90,7 +90,14 @@ export const getStudentAchievementData = async (studentId) => {
   const averageScore = gradedScores.length
     ? Math.round(gradedScores.reduce((sum, score) => sum + score, 0) / gradedScores.length)
     : null;
-  const completedActivities = submissions.filter((submission) => submission.status === "graded").length;
+  const gradedSubmissions = submissions.filter((submission) => submission.status === "graded");
+  const completedActivities = gradedSubmissions.length;
+  const learningPoints = gradedSubmissions.reduce((points, submission) => {
+    const total = Number(activityById.get(submission.activityId)?.totalPoints);
+    const score = Number(submission.score);
+    if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(score)) return points;
+    return points + Math.max(0, Math.min(total, score));
+  }, 0);
   return {
     learningEvents,
     skills,
@@ -103,7 +110,7 @@ export const getStudentAchievementData = async (studentId) => {
     activeDays: activeDays.length,
     currentStreak,
     longestStreak,
-    learningPoints: completedActivities * 5,
+    learningPoints,
   };
 };
 export const getStudentAchievementLeaderboard = async () => {

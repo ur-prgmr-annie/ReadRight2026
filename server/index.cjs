@@ -604,6 +604,7 @@ const getStudentLearningMetrics = async (studentId) => {
     .filter((submission) => submission.status === "graded" && submission.activityId);
 
   const scores = { Grammar: [], Reading: [], Writing: [] };
+  let points = 0;
   const activitySnapshots = await Promise.all(
     gradedSubmissions.map((submission) => db.collection("activities").doc(submission.activityId).get())
   );
@@ -612,6 +613,7 @@ const getStudentLearningMetrics = async (studentId) => {
     const total = Number(activity?.totalPoints);
     const score = Number(submission.score);
     if (!activity || !Number.isFinite(total) || total <= 0 || !Number.isFinite(score)) return;
+    points += Math.max(0, Math.min(total, score));
     const percent = Math.max(0, Math.min(100, Math.round((score / total) * 100)));
     const category = activity.activityType === "grammar"
       ? "Grammar"
@@ -631,7 +633,7 @@ const getStudentLearningMetrics = async (studentId) => {
   );
   const allScores = Object.values(scores).flat();
   return {
-    points: gradedSubmissions.length * 5,
+    points,
     activityCount: gradedSubmissions.length,
     scores: { overall: average(allScores), ...categories }
   };

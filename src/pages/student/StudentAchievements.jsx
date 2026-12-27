@@ -336,7 +336,7 @@ function StudentAchievements() {
                 </ol>
                 <p className="achievement-points-note">
                   {rankBy === "points"
-                    ? "Points come from class activities graded by your teacher."
+                    ? "Points are the scores awarded on teacher-graded activities."
                     : rankBy === "activities"
                       ? "Only class activities graded by your teacher are included."
                       : "Score rankings use teacher-graded class activity scores. Students without a score are not ranked."}
