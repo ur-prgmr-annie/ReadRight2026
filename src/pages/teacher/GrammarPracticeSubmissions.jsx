@@ -2,12 +2,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, RefreshCw, Search, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getTeacherStudents } from "../../firebase/classService";
-import { getTeacherGrammarPracticeAttempts } from "../../firebase/grammarPracticeService";
+import {
+  getTeacherGrammarPracticeAttempts,
+  getTeacherGrammarPracticeLeaderboard
+} from "../../firebase/grammarPracticeService";
 import "./StudentSubmissions.css";
 
-function GrammarPracticeSubmissions({ embedded = false }) {
+function GrammarPracticeSubmissions({ embedded = false, rankingOnly = false }) {
   const { currentUser } = useAuth();
   const [attempts, setAttempts] = useState([]);
+  const [rankingRows, setRankingRows] = useState([]);
+  const [gradeLevels, setGradeLevels] = useState([]);
+  const [rankingGradeLevel, setRankingGradeLevel] = useState("All");
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [selectedAttempt, setSelectedAttempt] = useState(null);
   const [search, setSearch] = useState("");
@@ -31,6 +37,9 @@ function GrammarPracticeSubmissions({ embedded = false }) {
         ...attempt,
         studentName: studentById.get(attempt.studentId)?.fullName || "Student"
       })));
+      const rankingResult = await getTeacherGrammarPracticeLeaderboard(currentUser.uid);
+      setRankingRows(rankingResult.leaderboard || []);
+      setGradeLevels(rankingResult.gradeLevels || []);
     } catch (loadError) {
       console.error("Unable to load grammar practice attempts:", loadError);
       setError(loadError.message || "Unable to load grammar practice attempts.");
@@ -75,6 +84,10 @@ function GrammarPracticeSubmissions({ embedded = false }) {
       .some((value) => String(value || "").toLowerCase().includes(term));
   }), [groups, search]);
 
+  const filteredRanking = useMemo(() => rankingRows.filter((student) =>
+    rankingGradeLevel === "All" || student.gradeLevel === rankingGradeLevel
+  ), [rankingRows, rankingGradeLevel]);
+
   const formatDate = (timestamp) => {
     const date = timestamp?.toDate ? timestamp.toDate() : new Date(timestamp || 0);
     return Number.isNaN(date.getTime()) || date.getTime() === 0 ? "Not available" : date.toLocaleString();
@@ -93,7 +106,18 @@ function GrammarPracticeSubmissions({ embedded = false }) {
 
       {error && <div className="submission-error-message">{error}</div>}
 
-      <div className="submissions-list-card">
+      <section className="grammar-submission-ranking">
+        <label className="grammar-submission-ranking-filter">Year level
+          <select value={rankingGradeLevel} onChange={(event) => setRankingGradeLevel(event.target.value)}>
+            <option value="All">All year levels</option>
+            {gradeLevels.map((gradeLevel) => <option value={gradeLevel} key={gradeLevel}>{gradeLevel}</option>)}
+          </select>
+        </label>
+        <div><span>GRAMMAR PRACTICE</span><h2>Student ranking</h2><p>Average best score per completed practice, ranked separately by year level.</p></div>
+        {loading ? <p>Loading ranking…</p> : filteredRanking.length ? <div className="grammar-submission-ranking-table"><table><thead><tr><th>Rank</th><th>Student</th><th>Average best score</th><th>Practices</th></tr></thead><tbody>{filteredRanking.map((student) => <tr key={`${student.gradeLevel}-${student.studentId}`}><td>#{student.rank}</td><td>{student.name}{rankingGradeLevel === "All" ? ` (${student.gradeLevel})` : ""}</td><td>{student.value}%</td><td>{student.practiceCount}</td></tr>)}</tbody></table></div> : <p>No grammar practice scores to rank yet.</p>}
+      </section>
+
+      {!rankingOnly && <div className="submissions-list-card">
         <div className="submissions-list-heading">
           <div>
             <h2>Grammar Practice Results</h2>
@@ -129,7 +153,7 @@ function GrammarPracticeSubmissions({ embedded = false }) {
             </tbody>
           </table>
         </div>
-      </div>
+      </div>}
 
       {selectedGroup && <div className="submission-modal-overlay" onClick={() => setSelectedGroup(null)}>
         <section className="submission-review-modal" onClick={(event) => event.stopPropagation()}>

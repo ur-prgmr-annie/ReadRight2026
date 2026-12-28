@@ -28,6 +28,7 @@ import {
 } from "../../firebase/grammarPracticeManagementService";
 
 import "./GrammarPracticeManagement.css";
+import GrammarPracticeSubmissions from "./GrammarPracticeSubmissions";
 
 const initialForm = {
   title: "",
@@ -678,6 +679,8 @@ function GrammarPracticeManagement() {
           </div>
         )}
       </div>
+
+      <GrammarPracticeSubmissions embedded rankingOnly />
 
       {showModal && (
         <div className="grammar-practice-modal-overlay">

@@ -11,8 +11,34 @@ import {
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
+import { apiFetch } from "../apiClient";
 
 const PRACTICE_COLLECTION = "grammarPracticeAttempts";
+
+const fetchPracticeLeaderboard = async (path, userId = null) => {
+  if (!auth.currentUser || (userId && auth.currentUser.uid !== userId)) {
+    throw new Error("You are not authorized to view this ranking.");
+  }
+  const token = await auth.currentUser.getIdToken();
+  const response = await apiFetch(path, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.status === 404) {
+    throw new Error("The grammar practice ranking route is not deployed on the API server yet.");
+  }
+  const result = await response.json();
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Unable to load the grammar practice ranking.");
+  }
+  return result;
+};
+
+export const getStudentGrammarPracticeLeaderboard = () =>
+  fetchPracticeLeaderboard("/api/student/grammar-practice/leaderboard");
+
+export const getTeacherGrammarPracticeLeaderboard = (teacherId) =>
+  fetchPracticeLeaderboard("/api/teacher/grammar-practice/leaderboard", teacherId);
 
 // =====================================
 // VERIFY AUTHENTICATED STUDENT

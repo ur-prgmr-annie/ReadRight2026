@@ -595,6 +595,152 @@ app.post("/api/student/notifications/submission", verifyAuthenticatedUser, async
 // RANKS ACTIVE STUDENTS IN THE SAME GRADE AND SCHOOL YEAR
 // ========================================
 
+const buildGrammarPracticeRankings = async (studentIdsByGrade, currentStudentId = null, includeStudentIds = false) => {
+  const allStudentIds = [...new Set([...studentIdsByGrade.values()].flatMap((ids) => [...ids]))];
+  const attemptsByBatch = [];
+  for (let index = 0; index < allStudentIds.length; index += 30) {
+    attemptsByBatch.push(db.collection("grammarPracticeAttempts")
+      .where("studentId", "in", allStudentIds.slice(index, index + 30)).get());
+  }
+  const attempts = (await Promise.all(attemptsByBatch)).flatMap((snapshot) => snapshot.docs);
+  const bestByStudent = new Map();
+  attempts.forEach((attemptDoc) => {
+    const attempt = attemptDoc.data();
+    const total = Number(attempt.totalQuestions);
+    const correct = Number(attempt.correctAnswers);
+    const score = Number(attempt.score);
+    const practiceId = attempt.practiceId || attempt.practiceTitle || attempt.category;
+    if (
+      attempt.status !== "completed" || typeof practiceId !== "string" || !practiceId ||
+      !Number.isInteger(total) || total <= 0 || !Number.isInteger(correct) || correct < 0 || correct > total ||
+      !Number.isFinite(score) || score < 0 || score > 100 || score !== Math.round((correct / total) * 100)
+    ) return;
+    const studentScores = bestByStudent.get(attempt.studentId) || new Map();
+    studentScores.set(practiceId, Math.max(studentScores.get(practiceId) ?? -1, score));
+    bestByStudent.set(attempt.studentId, studentScores);
+  });
+
+  const userRefs = allStudentIds.map((studentId) => db.collection("users").doc(studentId));
+  const userBatches = [];
+  for (let index = 0; index < userRefs.length; index += 100) userBatches.push(userRefs.slice(index, index + 100));
+  const userSnapshots = (await Promise.all(userBatches.map((batch) => db.getAll(...batch)))).flat();
+  const users = new Map(userSnapshots
+    .filter((snapshot) => snapshot.exists && snapshot.data().role === "student" && snapshot.data().status === "active")
+    .map((snapshot) => [snapshot.id, snapshot.data()]));
+
+  return [...studentIdsByGrade.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(([gradeLevel, studentIds]) => {
+      const rows = [...studentIds].flatMap((studentId) => {
+        const user = users.get(studentId);
+        const scores = [...(bestByStudent.get(studentId)?.values() || [])];
+        if (!user || !scores.length) return [];
+        const fullName = [user.firstName || "", user.lastName || ""].filter(Boolean).join(" ") || "Unnamed Student";
+        return [{
+          ...(includeStudentIds ? { studentId } : {}),
+          name: includeStudentIds || !user.lastName ? fullName : `${user.firstName || "Student"} ${user.lastName.charAt(0).toUpperCase()}.`,
+          gradeLevel,
+          value: Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length),
+          practiceCount: scores.length,
+          isCurrentStudent: studentId === currentStudentId
+        }];
+      }).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+      let previousValue = null;
+      let currentRank = 0;
+      const leaderboard = rows.map((row, index) => {
+        if (row.value !== previousValue) currentRank = index + 1;
+        previousValue = row.value;
+        return { ...row, rank: currentRank };
+      });
+      return {
+        gradeLevel,
+        leaderboard,
+        currentStudentRank: leaderboard.find((row) => row.isCurrentStudent) || null,
+        participantCount: leaderboard.length
+      };
+    });
+};
+
+app.get("/api/student/grammar-practice/leaderboard", verifyAuthenticatedUser, async (req, res) => {
+  try {
+    const { uid, role } = req.authenticatedUser || {};
+    if (role !== "student") return res.status(403).json({ success: false, message: "Only students can view this ranking." });
+    const [studentSnapshot, enrollmentSnapshot] = await Promise.all([
+      db.collection("users").doc(uid).get(),
+      db.collection("classEnrollments").where("studentId", "==", uid).get()
+    ]);
+    const student = studentSnapshot.data() || {};
+    const activeEnrollments = enrollmentSnapshot.docs.map((snapshot) => snapshot.data())
+      .filter((enrollment) => enrollment.status === "active" && enrollment.classId && enrollment.teacherId)
+      .sort((a, b) => (b.enrolledAt?.toMillis?.() || 0) - (a.enrolledAt?.toMillis?.() || 0));
+    const classSnapshots = await Promise.all(activeEnrollments.map((enrollment) => db.collection("classes").doc(enrollment.classId).get()));
+    const validClasses = classSnapshots.map((classSnapshot, index) => ({ classSnapshot, enrollment: activeEnrollments[index] }))
+      .filter(({ classSnapshot, enrollment }) => classSnapshot.exists && classSnapshot.data().status === "active" && classSnapshot.data().teacherId === enrollment.teacherId)
+      .map(({ classSnapshot, enrollment }) => ({ ...classSnapshot.data(), enrolledAt: enrollment.enrolledAt }));
+    const currentClass = validClasses.find((classData) => classData.gradeLevel === student.gradeLevel) || validClasses[0];
+    if (!currentClass?.gradeLevel || !currentClass?.schoolYear) {
+      return res.status(200).json({ success: true, cohort: null, leaderboard: [], currentStudentRank: null, participantCount: 0 });
+    }
+
+    const classesSnapshot = await db.collection("classes").where("gradeLevel", "==", currentClass.gradeLevel).get();
+    const cohortClasses = classesSnapshot.docs.filter((classDoc) => {
+      const data = classDoc.data();
+      return data.status === "active" && data.schoolYear === currentClass.schoolYear;
+    });
+    const enrollmentSnapshots = await Promise.all(cohortClasses.map((classDoc) =>
+      db.collection("classEnrollments").where("classId", "==", classDoc.id).get()
+    ));
+    const studentIds = new Set([uid]);
+    enrollmentSnapshots.forEach((snapshot, index) => snapshot.docs.forEach((enrollmentDoc) => {
+      const enrollment = enrollmentDoc.data();
+      if (enrollment.status === "active" && enrollment.teacherId === cohortClasses[index].data().teacherId && enrollment.studentId) {
+        studentIds.add(enrollment.studentId);
+      }
+    }));
+    const ranking = (await buildGrammarPracticeRankings(new Map([[currentClass.gradeLevel, studentIds]]), uid))[0];
+    return res.status(200).json({
+      success: true,
+      cohort: { gradeLevel: currentClass.gradeLevel, schoolYear: currentClass.schoolYear },
+      leaderboard: ranking.leaderboard,
+      currentStudentRank: ranking.currentStudentRank,
+      participantCount: ranking.participantCount
+    });
+  } catch (error) {
+    console.error("Student grammar practice leaderboard error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load the grammar practice ranking." });
+  }
+});
+
+app.get("/api/teacher/grammar-practice/leaderboard", verifyTeacher, async (req, res) => {
+  try {
+    const teacherId = req.teacher.uid;
+    const classesSnapshot = await db.collection("classes").where("teacherId", "==", teacherId).get();
+    const classes = classesSnapshot.docs.map((snapshot) => ({ id: snapshot.id, ...snapshot.data() }));
+    const enrollmentSnapshots = await Promise.all(classes.map((classItem) =>
+      db.collection("classEnrollments").where("classId", "==", classItem.id).get()
+    ));
+    const studentsByGrade = new Map();
+    enrollmentSnapshots.forEach((snapshot, index) => {
+      const gradeLevel = classes[index].gradeLevel || "Year level unavailable";
+      const students = studentsByGrade.get(gradeLevel) || new Set();
+      snapshot.docs.forEach((enrollmentDoc) => {
+        const enrollment = enrollmentDoc.data();
+        if (enrollment.teacherId === teacherId && enrollment.status === "active" && enrollment.studentId) students.add(enrollment.studentId);
+      });
+      studentsByGrade.set(gradeLevel, students);
+    });
+    const rankings = await buildGrammarPracticeRankings(studentsByGrade, null, true);
+    return res.status(200).json({
+      success: true,
+      gradeLevels: rankings.map((ranking) => ranking.gradeLevel),
+      leaderboard: rankings.flatMap((ranking) => ranking.leaderboard)
+    });
+  } catch (error) {
+    console.error("Teacher grammar practice leaderboard error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load the grammar practice ranking." });
+  }
+});
+
 const getStudentLearningMetrics = async (studentId) => {
   const submissionsSnapshot = await db.collection("activitySubmissions")
     .where("studentId", "==", studentId)
